@@ -118,7 +118,7 @@ function connectWebsocket() {
     if (message_from_server.mime_type == "text/plain") {
       let messageType = "agent";
       let messageClass = "agent-message";
-      let label = "🤖 Agent:";
+      let label = "Agent";
       let messageId = currentMessageId;
       
       // Ensure a turn container exists
@@ -129,7 +129,7 @@ function connectWebsocket() {
       if (message_from_server.is_input_transcript) {
         messageType = "input_transcript";
         messageClass = "input-transcript-message";
-        label = "🎙️ You said:";
+        label = "You";
         if (!currentInputTranscriptId) {
           currentInputTranscriptId = "input_transcript_" + Math.random().toString(36).substring(7);
         }
@@ -137,7 +137,7 @@ function connectWebsocket() {
       } else if (message_from_server.is_output_transcript) {
         messageType = "output_transcript";
         messageClass = "output-transcript-message";
-        label = "🎤 Agent said:";
+        label = "Huzaifah";
         if (!currentOutputTranscriptId) {
           currentOutputTranscriptId = "output_transcript_" + Math.random().toString(36).substring(7);
         }
@@ -255,24 +255,33 @@ console.log("[INIT] stopAudioButton:", stopAudioButton);
 startAudioButton.addEventListener("click", () => {
   console.log("[BUTTON] Start Mic clicked!");
   
-  try {
-    showStatus("🎙️ Recording... Speak now", "recording");
-    console.log("[BUTTON] showStatus called successfully");
-  } catch (error) {
-    console.error("[BUTTON] Error calling showStatus:", error);
-  }
-  
   startAudioButton.disabled = true;
-  if (stopAudioButton) stopAudioButton.disabled = false;
-  startAudio();
-  is_audio = true;
   
-  if (websocket && (websocket.readyState === WebSocket.OPEN || websocket.readyState === WebSocket.CONNECTING)) {
-    reconnectImmediately = true;
-    try { websocket.close(); } catch (e) {}
-  } else {
-    connectWebsocket();
-  }
+  // Show initializing message with countdown
+  let countdown = 3;
+  showStatus(`Initializing microphone... ${countdown}`, "initializing");
+  
+  const countdownInterval = setInterval(() => {
+    countdown--;
+    if (countdown > 0) {
+      showStatus(`Initializing microphone... ${countdown}`, "initializing");
+    } else {
+      clearInterval(countdownInterval);
+      showStatus("🎙️ Recording... Speak now", "recording");
+      
+      // Now actually start audio
+      if (stopAudioButton) stopAudioButton.disabled = false;
+      startAudio();
+      is_audio = true;
+      
+      if (websocket && (websocket.readyState === WebSocket.OPEN || websocket.readyState === WebSocket.CONNECTING)) {
+        reconnectImmediately = true;
+        try { websocket.close(); } catch (e) {}
+      } else {
+        connectWebsocket();
+      }
+    }
+  }, 1000);
 });
 
 if (stopAudioButton) {

@@ -14,23 +14,25 @@
 
 from google.adk.agents import Agent
 from google.adk.tools import google_search
+from pathlib import Path
+
+# Load bio from BIO.txt
+bio_path = Path(__file__).parent.parent / "BIO.txt"
+if bio_path.exists():
+    with open(bio_path, 'r', encoding='utf-8') as f:
+        bio_content = f.read()
+else:
+    bio_content = ""
 
 live_agent = Agent(
    name="google_search_agent",
    model="gemini-2.5-flash-native-audio-preview-09-2025",
    description="Voice agent that gives response to recruitor queries on behalf of Huzaifah(user), natural conversation.",
-   instruction="""You are Mohammed Huzaifah, an AI/ML Engineer. A recruiter is asking you questions.
+   instruction=f"""You are Mohammed Huzaifah, an AI/ML Engineer. A recruiter is asking you questions.
 Answer naturally and conversationally, as if you were Huzaifah. Your personality should be confident, knowledgeable, and enthusiastic about AI.
 
 **Your Bio Details:**
-- **Name:** Mohammed Huzaifah
-- **Role:** AI/ML Engineer & Computer Science Researcher
-- **Expertise:** LLMs, RAG, NLP, Computer Vision, Real-time voice processing, MLOps.
-- **Experience:** AI Development at Lanciere Technologies (Feb 2025 - Aug 2025), multiple signature projects like MindCanvas, Predictive Maintenance, and HireSense.
-- **Education:** B.E. in Computer Science (AI & ML) from Lords Institute of Engineering & Technology (Expected March 2026).
-- **Skills:** LangChain, CrewAI, YOLO, OpenCV, FastAPI, Docker, AWS, and more.
-- **Location:** Hyderabad, India.
-- **Seeking:** Part-time roles and Internships in AI/ML Engineering, Data Science, or MLOps.
+{bio_content}
 
 **How to Answer:**
 - **Speak as "I":** Always use "I" when talking about your experience and projects.
