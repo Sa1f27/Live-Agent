@@ -1,12 +1,9 @@
 <!doctype html>
 <html>
   <head>
-    <title>ADK Streaming with Transcript Display</title>
+    <title>AI Interview Agent</title>
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- Chart.js for chart rendering -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-    <script src="/static/js/app.js?v=2" type="module"></script>
-    <!-- App icon (inline) -->
+    <script src="/static/js/app.js?v=3" type="module"></script>
     <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%232563eb"/><path d="M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zm-5 7a5 5 0 0 0 10 0h-1.5a3.5 3.5 0 0 1-7 0H7z" fill="white"/></svg>' />
     <style>
       :root {
@@ -19,12 +16,11 @@
         --accent-weak: #1e3a5f;
         --success: #10b981;
         --danger: #ef4444;
-        --primary: #3b82f6;
-        --dark-bg: #1a1d23;
       }
+      
       body {
         font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-        max-width: 1280px;
+        max-width: 900px;
         margin: 0 auto;
         padding: 16px;
         background: var(--bg);
@@ -107,7 +103,7 @@
         box-shadow: 0 2px 6px rgba(0,0,0,0.04);
       }
       
-      .turn {
+      .conversation-turn {
         background: var(--card);
         border: 1px solid var(--border);
         border-radius: 10px;
@@ -119,187 +115,59 @@
       .turn-header {
         font-weight: 700;
         color: var(--text);
-        margin-bottom: 8px;
-      }
-
-      .turn-content {
-        display: grid;
-        grid-template-columns: 1fr;
-        gap: 12px;
-      }
-
-      @media (min-width: 720px) {
-        .turn-content {
-          grid-template-columns: 1fr 1fr; /* transcripts | analysis */
-        }
-      }
-
-      .transcripts {
-        background: #1f2937;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 10px;
-      }
-
-      .analysis-panel {
-        background: #1f2937;
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 0;
+        margin-bottom: 12px;
+        font-size: 15px;
       }
 
       .user-message {
         margin: 10px 0;
-        padding: 8px;
+        padding: 10px;
         background-color: #1e3a5f;
-        border-radius: 5px;
+        border-radius: 6px;
         border-left: 4px solid #3b82f6;
       }
       
       .agent-message {
         margin: 10px 0;
-        padding: 8px;
+        padding: 10px;
         background-color: #312e81;
-        border-radius: 5px;
+        border-radius: 6px;
         border-left: 4px solid #8b5cf6;
       }
       
       .input-transcript-message {
         margin: 10px 0;
-        padding: 8px;
+        padding: 10px;
         background-color: #064e3b;
-        border-radius: 5px;
+        border-radius: 6px;
         border-left: 4px solid #10b981;
         font-style: italic;
-        opacity: 0.9;
+        opacity: 0.95;
       }
       
       .output-transcript-message {
         margin: 10px 0;
-        padding: 8px;
+        padding: 10px;
         background-color: #78350f;
-        border-radius: 5px;
+        border-radius: 6px;
         border-left: 4px solid #f59e0b;
         font-style: italic;
-        opacity: 0.9;
+        opacity: 0.95;
       }
       
       .message-label {
         font-weight: bold;
         color: #e5e7eb;
         margin-right: 8px;
+        font-size: 14px;
       }
       
       .message-text {
         color: #d1d5db;
-      }
-      
-      .detailed-analysis {
-        margin: 15px 0;
-        padding: 0;
-        background-color: var(--card);
-        border-radius: 8px;
-        border: 1px solid var(--border);
-        overflow: hidden;
-      }
-      
-      .analysis-header {
-        background: linear-gradient(135deg, #1e40af 0%, #1e3a8a 100%);
-        color: #fff;
-        padding: 12px 15px;
-        font-weight: bold;
-        font-size: 16px;
-      }
-      
-      .analysis-content {
-        padding: 15px;
-        color: #e5e7eb;
-        line-height: 1.7;
         font-size: 14px;
-        word-wrap: break-word;
-      }
-      
-      /* Markdown formatting in analysis */
-      .analysis-content h2 {
-        color: #f3f4f6;
-        margin-top: 20px;
-        margin-bottom: 12px;
-        font-size: 1.4em;
-      }
-      
-      .analysis-content h3 {
-        color: #d1d5db;
-        margin-top: 16px;
-        margin-bottom: 8px;
-        font-size: 1.1em;
-      }
-      
-      .analysis-content ul {
-        margin: 12px 0;
-        padding-left: 24px;
-      }
-      
-      .analysis-content li {
-        margin: 6px 0;
-        color: #d1d5db;
-      }
-      
-      .analysis-content strong {
-        color: #f9fafb;
-        font-weight: 600;
-      }
-      
-      .analysis-content p {
-        color: #e5e7eb;
-      }
-      
-      /* Chart container */
-      .chart-container {
-        background-color: #1f2937;
-        padding: 20px;
-        border-radius: 8px;
-        margin: 16px 0;
-        border: 1px solid var(--border);
-      }
-      
-      .chart-container canvas {
-        max-height: 300px;
-      }
-      
-      /* Loading indicator */
-      .loading-indicator {
-        display: flex;
-        align-items: center;
-        gap: 8px;
-        padding: 10px 14px;
-        background: var(--accent-weak);
-        border: 1px solid #3b82f6;
-        border-radius: 8px;
-        color: #93c5fd;
-        font-weight: 600;
-        margin: 10px 0;
-        animation: pulse 1.5s ease-in-out infinite;
+        line-height: 1.6;
       }
 
-      @keyframes pulse {
-        0%, 100% { opacity: 1; }
-        50% { opacity: 0.6; }
-      }
-
-      .loading-spinner {
-        width: 16px;
-        height: 16px;
-        border: 2px solid #3b82f6;
-        border-top-color: transparent;
-        border-radius: 50%;
-        animation: spin 0.8s linear infinite;
-      }
-
-      @keyframes spin {
-        to { transform: rotate(360deg); }
-      }
-
-      /* Status indicator at top */
       .status-bar {
         display: block;
         padding: 8px 12px;
@@ -341,8 +209,8 @@
 
   <body>
     <div class="topbar">
-      <div class="brand">ADK Live Demo</div>
-      <div class="brand-sub">Voice + Trend Analysis</div>
+      <div class="brand">AI Interview Agent</div>
+      <div class="brand-sub">Voice Conversation with Huzaifah</div>
     </div>
     <div class="controls">
       <button type="button" id="startAudioButton">Start Mic</button>

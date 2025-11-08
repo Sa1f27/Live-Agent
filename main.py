@@ -39,8 +39,6 @@ from fastapi.responses import FileResponse
 from starlette.websockets import WebSocketDisconnect
 
 from google_search_agent.agent import live_agent
-from detail_agent.agent import detail_analysis_agent
-from google.adk.agents import SequentialAgent
 
 # Suppress warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")
@@ -59,21 +57,13 @@ load_dotenv()
 
 APP_NAME = "ADK Streaming example"
 
-# Note on Multi-Agent Architecture:
-# We use a hybrid approach because:
-# - Live agent requires run_live() for audio streaming (not compatible with SequentialAgent)
-# - Detail agent uses regular run() for text generation
-# Solution: Manual sequential orchestration with shared session state
-# Pattern: Live Agent (streaming) -> Detail Agent (triggered on completion)
-# Communication: Both agents share session.state for transcript passing
-
 root_agent = live_agent
 
 
 async def start_agent_session(user_id, is_audio=False):
     """Starts an agent session"""
 
-    # Create a Runner (we'll reuse this for both live and detail agents)
+    # Create a Runner
     runner = InMemoryRunner(
         app_name=APP_NAME,
         agent=root_agent,
@@ -82,17 +72,16 @@ async def start_agent_session(user_id, is_audio=False):
     # Create a Session
     session = await runner.session_service.create_session(
         app_name=APP_NAME,
-        user_id=user_id,  # Replace with actual user ID
+        user_id=user_id,
     )
 
     # Set response modalities - AUDIO only is sufficient for transcript
     if is_audio:
-        modalities = ["AUDIO"]  # AUDIO modality with output_audio_transcription provides both audio and transcript
+        modalities = ["AUDIO"]
     else:
-        modalities = ["TEXT"]  # Text only for text mode
+        modalities = ["TEXT"]
     
     # Configure RunConfig with audio transcription
-    
     run_config = RunConfig(
         response_modalities=modalities,
         # Enable transcription for agent's speech output
@@ -162,7 +151,7 @@ async def agent_to_client_messaging(websocket, live_events, session, is_audio, r
                 await websocket.send_text(json.dumps(message))
                 print(f"[AGENT OUTPUT TRANSCRIPT]: {transcript_text}")
 
-        # If the turn complete or interrupted, trigger detail agent
+        # If the turn complete or interrupted
         if event.turn_complete or event.interrupted:
             message = {
                 "turn_complete": event.turn_complete,
@@ -171,87 +160,9 @@ async def agent_to_client_messaging(websocket, live_events, session, is_audio, r
             await websocket.send_text(json.dumps(message))
             print(f"[AGENT TO CLIENT]: {message}")
             
-            # Trigger detail analysis agent if we have transcripts and in audio mode
-            if is_audio and full_input_transcript and full_output_transcript:
-                try:
-                    print(f"[DETAIL AGENT] Storing transcripts in session state...")
-                    print(f"  User input: {full_input_transcript[:100]}...")
-                    print(f"  Agent output: {full_output_transcript[:100]}...")
-                    
-                    # Store transcripts in session state for detail agent to access
-                    session.state["user_input_transcript"] = full_input_transcript
-                    session.state["agent_output_transcript"] = full_output_transcript
-                    
-                    print(f"[DETAIL AGENT] Creating separate runner and new session...")
-                    
-                    # Create a separate InMemoryRunner for detail agent
-                    detail_runner = InMemoryRunner(
-                        app_name=APP_NAME,
-                        agent=detail_analysis_agent,
-                    )
-                    
-                    # Create a NEW session for detail agent with initial state
-                    detail_session = await detail_runner.session_service.create_session(
-                        app_name=APP_NAME,
-                        user_id=session.user_id,
-                        # Initialize the session with the transcripts in state
-                        state={
-                            "user_input_transcript": full_input_transcript,
-                            "agent_output_transcript": full_output_transcript,
-                        }
-                    )
-                    
-                    print(f"[DETAIL AGENT] Created detail session with ID: {detail_session.id}")
-                    print(f"[DETAIL AGENT] Detail session state keys: {list(detail_session.state.keys())}")
-                    print(f"[DETAIL AGENT] Verifying state contents:")
-                    print(f"  - user_input_transcript: {detail_session.state.get('user_input_transcript', 'NOT FOUND')[:50]}...")
-                    print(f"  - agent_output_transcript: {detail_session.state.get('agent_output_transcript', 'NOT FOUND')[:50]}...")
-                    
-                    # Create a simple user message asking agent to analyze the conversation
-                    # The agent will use its get_conversation_transcripts tool to read from state
-                    user_message = Content(
-                        role="user",
-                        parts=[Part(text="Please provide a detailed analysis of the conversation.")]
-                    )
-                    
-                    # Run detail agent with its own clean session
-                    detail_events = detail_runner.run(
-                        session_id=detail_session.id,
-                        user_id=detail_session.user_id,
-                        new_message=user_message,
-                    )
-                    
-                    print(f"[DETAIL AGENT] Streaming events...")
-                    
-                    # Stream the detailed response to client (runner.run() returns sync generator)
-                    for detail_event in detail_events:
-                        if detail_event.content and detail_event.content.parts:
-                            for part in detail_event.content.parts:
-                                if part.text:
-                                    message = {
-                                        "mime_type": "application/json",
-                                        "data": part.text,
-                                        "partial": detail_event.partial,
-                                        "is_detailed_analysis": True
-                                    }
-                                    await websocket.send_text(json.dumps(message))
-                                    print(f"[DETAIL AGENT OUTPUT]: {part.text[:100]}...")
-                    
-                    print(f"[DETAIL AGENT] Completed successfully")
-                    
-                except WebSocketDisconnect:
-                    # Client disconnected, stop processing
-                    print(f"[DETAIL AGENT] Client disconnected during detail analysis")
-                    raise  # Re-raise to properly close the websocket
-                except Exception as e:
-                    print(f"[DETAIL AGENT ERROR]: {e}")
-                    import traceback
-                    traceback.print_exc()
-                
-                finally:
-                    # Reset transcripts for next turn
-                    full_input_transcript = ""
-                    full_output_transcript = ""
+            # Reset transcripts for next turn
+            full_input_transcript = ""
+            full_output_transcript = ""
             
             continue
 
@@ -281,7 +192,7 @@ async def agent_to_client_messaging(websocket, live_events, session, is_audio, r
                 "mime_type": "text/plain",
                 "data": part.text,
                 "partial": event.partial,
-                "is_transcript": False  # This is regular text, not transcript
+                "is_transcript": False
             }
             await websocket.send_text(json.dumps(message))
             print(f"[AGENT TO CLIENT]: text/plain: {part.text[:100]}...")
