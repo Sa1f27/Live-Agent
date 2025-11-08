@@ -71,10 +71,28 @@ async def start_agent_session(user_id, is_audio=False):
         modalities = ["AUDIO"]
     else:
         modalities = ["TEXT"]
+
+    # --- START OF NEW CODE ---
+
+    # 1. Define the male voice you want
+    voice_config = types.VoiceConfig(
+        prebuilt_voice_config=types.PrebuiltVoiceConfigDict(
+            voice_name='Enceladus'  # <-- This is a male voice
+        )
+    )
+    
+    # 2. Define the speech configuration
+    speech_config = types.SpeechConfig(
+        voice_config=voice_config,
+        language_code='en-US'  # Good practice to specify language
+    )
+
+    # --- END OF NEW CODE ---
     
     # Configure RunConfig with audio transcription
     run_config = RunConfig(
         response_modalities=modalities,
+        speech_config=speech_config,  # <-- NEW: Pass the speech config here
         # Enable transcription for agent's speech output
         output_audio_transcription=types.AudioTranscriptionConfig() if is_audio else None,
         # Enable transcription for user's speech input
