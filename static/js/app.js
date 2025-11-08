@@ -1,6 +1,7 @@
 // app.js
 const sessionId = Math.random().toString().substring(10);
-const ws_url = "ws://" + window.location.host + "/ws/" + sessionId;
+const protocol = window.location.protocol === "https:" ? "wss://" : "ws://";
+const ws_url = protocol + window.location.host + "/ws/" + sessionId;
 let websocket = null;
 let is_audio = false;
 
