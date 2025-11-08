@@ -1,17 +1,4 @@
-# Copyright 2025 Google LLC
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
+import requests
 import os
 import json
 import asyncio
@@ -230,6 +217,118 @@ async def client_to_agent_messaging(websocket, live_request_queue):
         print(f"[CLIENT TO AGENT ERROR]: {e}")
 
 
+def send_email_transcript_resend(transcript_data: dict):
+    """Send transcript via Resend API (works on any hosting)"""
+    print("[EMAIL DEBUG] Starting Resend API email send...")
+    
+    try:
+        # Get Resend API key from environment
+        resend_api_key = os.getenv("RESEND_API_KEY", "").strip()
+        recipient_email = os.getenv("RECIPIENT_EMAIL", "huzaif027@gmail.com").strip()
+        sender_email = os.getenv("SENDER_EMAIL", "onboarding@resend.dev").strip()
+        
+        if not resend_api_key:
+            print("[EMAIL ERROR] RESEND_API_KEY not configured in .env")
+            print("[EMAIL ERROR] Get free API key: https://resend.com/api-keys")
+            return
+        
+        print(f"[EMAIL DEBUG] Recipient: {recipient_email}")
+        print(f"[EMAIL DEBUG] Processing {len(transcript_data.get('messages', []))} messages...")
+        
+        # Build HTML content
+        transcript_html = f"""
+        <html>
+          <head>
+            <meta charset="UTF-8">
+          </head>
+          <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f5f5f5;">
+            <div style="max-width: 800px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+              <h2 style="color: #2563eb; border-bottom: 3px solid #2563eb; padding-bottom: 10px;">Interview Transcript</h2>
+              <p style="color: #666; font-size: 14px;">Session ID: {transcript_data.get('session_id', 'N/A')}</p>
+              <p style="color: #666; font-size: 14px;">Date: {datetime.now().strftime('%B %d, %Y at %I:%M %p')}</p>
+              <div style="margin-top: 30px;">
+        """
+        
+        message_count = 0
+        for msg_item in transcript_data.get('messages', []):
+            try:
+                speaker = msg_item.get('speaker', 'Unknown')
+                raw_text = msg_item.get('text', '')
+                
+                # Clean text
+                text = raw_text.replace('\xa0', ' ').replace('\u200b', '').replace('\r', '').replace('\n', ' ')
+                text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                
+                if not text.strip():
+                    continue
+                
+                if speaker == 'You':
+                    transcript_html += f"""
+                    <div style="margin: 15px 0; padding: 15px; background-color: #eff6ff; border-left: 4px solid #2563eb; border-radius: 5px;">
+                      <strong style="color: #2563eb;">Recruiter:</strong>
+                      <p style="margin: 5px 0 0 0; color: #333;">{text}</p>
+                    </div>
+                    """
+                else:
+                    transcript_html += f"""
+                    <div style="margin: 15px 0; padding: 15px; background-color: #f9fafb; border-left: 4px solid #6b7280; border-radius: 5px;">
+                      <strong style="color: #374151;">Huzaifah:</strong>
+                      <p style="margin: 5px 0 0 0; color: #333;">{text}</p>
+                    </div>
+                    """
+                message_count += 1
+            except Exception as e:
+                print(f"[EMAIL WARNING] Skipped message: {e}")
+                continue
+        
+        if message_count == 0:
+            print("[EMAIL WARNING] No valid messages to send")
+            return
+        
+        transcript_html += """
+              </div>
+              <hr style="margin-top: 30px; border: none; border-top: 1px solid #e5e7eb;">
+              <p style="color: #9ca3af; font-size: 12px; text-align: center; margin-top: 20px;">
+                This transcript was automatically generated from an AI Interview Agent session.
+              </p>
+            </div>
+          </body>
+        </html>
+        """
+        
+        print("[EMAIL DEBUG] Sending via Resend API...")
+        
+        # Send via Resend API
+        response = requests.post(
+            "https://api.resend.com/emails",
+            headers={
+                "Authorization": f"Bearer {resend_api_key}",
+                "Content-Type": "application/json"
+            },
+            json={
+                "from": sender_email,
+                "to": [recipient_email],
+                "subject": f"Interview Transcript - {datetime.now().strftime('%Y-%m-%d %H:%M')}",
+                "html": transcript_html
+            },
+            timeout=10
+        )
+        
+        if response.status_code == 200:
+            print(f"[EMAIL SUCCESS] ✓ Transcript sent to {recipient_email}")
+            print(f"[EMAIL SUCCESS] Messages: {message_count}")
+            print(f"[EMAIL SUCCESS] Response: {response.json()}")
+        else:
+            print(f"[EMAIL ERROR] ✗ Resend API failed: {response.status_code}")
+            print(f"[EMAIL ERROR] Response: {response.text}")
+    
+    except requests.exceptions.RequestException as req_error:
+        print(f"[EMAIL ERROR] ✗ Network error: {req_error}")
+    except Exception as e:
+        print(f"[EMAIL ERROR] ✗ Unexpected error: {type(e).__name__}: {e}")
+        import traceback
+        traceback.print_exc()
+
 def send_email_transcript(transcript_data: dict):
     """Send transcript via email in background"""
     print("[EMAIL DEBUG] Starting email send process...")
@@ -412,7 +511,7 @@ async def receive_transcript(request: Request, background_tasks: BackgroundTasks
     transcript_data = await request.json()
     
     # Send email in background
-    background_tasks.add_task(send_email_transcript, transcript_data)
+    background_tasks.add_task(send_email_transcript_resend, transcript_data)
     
     return {"status": "received"}
 
