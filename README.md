@@ -13,18 +13,22 @@ This application demonstrates a real-time, conversational AI agent using Google'
 ## Setup
 
 1.  **Install dependencies:**
+
     ```bash
     pip install -r requirements.txt
     ```
 
 2.  **Configure API key:**
     Create a `.env` file in the project root with your Google AI API key:
+
     ```
     GOOGLE_API_KEY=your_google_ai_api_key_here
     ```
+
     Get your API key from: [https://makersuite.google.com/app/apikey](https://makersuite.google.com/app/apikey)
 
 3.  **Run the application:**
+
     ```bash
     python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
     ```
@@ -34,20 +38,20 @@ This application demonstrates a real-time, conversational AI agent using Google'
 
 ## Usage
 
-1.  Click the **"Start Mic"** button to begin the conversation.
+1.  Click the **"Talk to Me"** button to begin the conversation.
 2.  Speak into your microphone. The agent will listen and respond in real-time.
 3.  The conversation will be displayed in the UI, with clear labels for your speech and the agent's responses.
 4.  Click the **"Stop Mic"** button to end the session.
 
 ## Message Types
 
--   **You**: Transcript of your speech.
--   **Huzaifah**: Transcript of the agent's speech.
+- **You**: Transcript of your speech.
+- **Huzaifah**: Transcript of the agent's speech.
 
 ## Technical Details
 
--   **Backend**: FastAPI
--   **AI/ML**: Google ADK, Gemini `gemini-2.5-flash-native-audio-preview-09-2025`
--   **Frontend**: HTML, CSS, JavaScript
--   **Real-time Communication**: WebSockets
--   **Audio Processing**: Audio Worklets
+- **Backend**: FastAPI
+- **AI/ML**: Google ADK, Gemini `gemini-2.5-flash-native-audio-preview-09-2025`
+- **Frontend**: HTML, CSS, JavaScript
+- **Real-time Communication**: WebSockets
+- **Audio Processing**: Audio Worklets

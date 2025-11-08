@@ -9,14 +9,14 @@
     href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%232563eb"/><path d="M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zm-5 7a5 5 0 0 0 10 0h-1.5a3.5 3.5 0 0 1-7 0H7z" fill="white"/></svg>' />
   <style>
     :root {
-      --bg: #0f1419;
-      --bg-secondary: #1a1f2e;
-      --card: #1e2433;
+      --bg: #0a0e27;
+      --bg-secondary: #0f1419;
+      --card: #1a1f2e;
       --card-hover: #252b3b;
-      --text: #f1f3f5;
-      --text-secondary: #9ba1ab;
-      --muted: #6c7685;
-      --border: #2d3748;
+      --text: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --muted: #64748b;
+      --border: #334155;
       --accent: #3b82f6;
       --accent-hover: #2563eb;
       --accent-weak: #1e3a8a;
@@ -54,9 +54,9 @@
     .topbar {
       text-align: center;
       padding: 40px 20px;
-      background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(37, 99, 235, 0.05) 100%);
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.15) 0%, rgba(37, 99, 235, 0.08) 100%);
       border-radius: 20px;
-      border: 1px solid var(--border);
+      border: 1px solid rgba(59, 130, 246, 0.2);
       backdrop-filter: blur(10px);
       position: relative;
       overflow: hidden;
@@ -69,7 +69,7 @@
       left: -100%;
       width: 100%;
       height: 100%;
-      background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.1), transparent);
+      background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.15), transparent);
       animation: shimmer 3s infinite;
     }
 
@@ -86,7 +86,7 @@
     .brand {
       font-weight: 800;
       font-size: 36px;
-      background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+      background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 100%);
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       background-clip: text;
@@ -213,29 +213,29 @@
       height: 65vh;
       overflow-y: auto;
       border: 1px solid var(--border);
-      padding: 20px;
-      background: var(--card);
+      padding: 24px;
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
       border-radius: 16px;
-      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.03);
     }
 
     #messages::-webkit-scrollbar {
-      width: 8px;
+      width: 10px;
     }
 
     #messages::-webkit-scrollbar-track {
-      background: var(--bg-secondary);
-      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 5px;
     }
 
     #messages::-webkit-scrollbar-thumb {
-      background: var(--border);
-      border-radius: 4px;
+      background: rgba(100, 116, 139, 0.5);
+      border-radius: 5px;
       transition: background 0.3s;
     }
 
     #messages::-webkit-scrollbar-thumb:hover {
-      background: var(--muted);
+      background: rgba(148, 163, 184, 0.7);
     }
 
     .conversation-turn {
@@ -243,26 +243,26 @@
       border: none;
       border-radius: 0;
       padding: 0;
-      margin: 0 0 24px 0;
+      margin: 0 0 28px 0;
       box-shadow: none;
     }
 
     .user-message,
     .agent-message {
-      margin: 12px 0;
-      padding: 14px 18px;
-      border-radius: 20px;
-      max-width: 80%;
+      margin: 16px 0;
+      padding: 16px 20px;
+      border-radius: 18px;
+      max-width: 75%;
       line-height: 1.6;
-      border: none;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
-      animation: messageSlideIn 0.3s ease-out;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+      animation: messageSlideIn 0.4s ease-out;
+      word-wrap: break-word;
     }
 
     @keyframes messageSlideIn {
       from {
         opacity: 0;
-        transform: translateY(10px);
+        transform: translateY(12px);
       }
 
       to {
@@ -273,17 +273,18 @@
 
     .user-message {
       margin-left: auto;
-      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
       color: #ffffff;
-      border-radius: 20px 20px 4px 20px;
+      border-radius: 18px 18px 4px 18px;
+      border: 1px solid rgba(59, 130, 246, 0.3);
     }
 
     .agent-message {
       margin-right: auto;
-      background: linear-gradient(135deg, var(--card-hover) 0%, var(--card) 100%);
-      color: var(--text);
-      border-radius: 20px 20px 20px 4px;
-      border: 1px solid var(--border);
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: #e2e8f0;
+      border-radius: 18px 18px 18px 4px;
+      border: 1px solid #334155;
     }
 
     .input-transcript-message,
@@ -291,9 +292,9 @@
       background: none;
       border: none;
       padding: 0 12px;
-      margin: -6px 0 18px 0;
+      margin: -8px 0 16px 0;
       font-style: italic;
-      opacity: 0.85;
+      opacity: 0.7;
       font-size: 13px;
       color: var(--muted);
     }
@@ -311,23 +312,36 @@
       color: #ffffff;
     }
 
-    .agent-message .message-label {
+    .user-message .message-label {
       font-weight: 700;
-      color: var(--text);
-      margin-right: 8px;
       font-size: 14px;
       letter-spacing: 0.3px;
+      margin-bottom: 4px;
+      opacity: 0.95;
+    }
+
+    .user-message .message-text {
+      font-size: 15px;
+      line-height: 1.6;
+    }
+
+    .agent-message .message-label {
+      font-weight: 700;
+      color: #f1f5f9;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+      margin-bottom: 4px;
     }
 
     .agent-message .message-text {
-      color: var(--text-secondary);
-      font-size: 14px;
+      color: #cbd5e1;
+      font-size: 15px;
       line-height: 1.7;
     }
 
     .status-bar {
       display: block;
-      padding: 12px 20px;
+      padding: 14px 24px;
       border-radius: 12px;
       font-size: 14px;
       font-weight: 600;
@@ -336,7 +350,7 @@
       border: 1px solid var(--border);
       color: var(--text-secondary);
       transition: all 0.3s ease;
-      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
     }
 
     .status-bar:empty {
@@ -344,7 +358,7 @@
     }
 
     .status-bar.recording {
-      background: linear-gradient(135deg, var(--success-bg) 0%, rgba(16, 185, 129, 0.1) 100%);
+      background: linear-gradient(135deg, var(--success-bg) 0%, rgba(16, 185, 129, 0.15) 100%);
       border: 1px solid var(--success);
       color: #6ee7b7;
       animation: pulse 2s infinite;
@@ -358,12 +372,12 @@
       }
 
       50% {
-        opacity: 0.8;
+        opacity: 0.85;
       }
     }
 
     .status-bar.processing {
-      background: linear-gradient(135deg, var(--accent-weak) 0%, rgba(59, 130, 246, 0.1) 100%);
+      background: linear-gradient(135deg, var(--accent-weak) 0%, rgba(59, 130, 246, 0.15) 100%);
       border: 1px solid var(--accent);
       color: #93c5fd;
     }
@@ -375,7 +389,7 @@
     }
 
     .status-bar.initializing {
-      background: linear-gradient(135deg, rgba(251, 191, 36, 0.15) 0%, rgba(245, 158, 11, 0.05) 100%);
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.2) 0%, rgba(245, 158, 11, 0.08) 100%);
       border: 1px solid #fbbf24;
       color: #fcd34d;
     }
@@ -393,6 +407,10 @@
         font-size: 28px;
       }
 
+      .brand-sub {
+        font-size: 14px;
+      }
+
       .controls button {
         padding: 12px 20px;
         font-size: 14px;
@@ -401,6 +419,11 @@
       .user-message,
       .agent-message {
         max-width: 85%;
+        padding: 14px 16px;
+      }
+
+      #messages {
+        padding: 16px;
       }
     }
   </style>
@@ -413,11 +436,11 @@
       <div class="brand-sub">Voice Conversation with Huzaifah</div>
     </div>
     <div class="controls">
-      <button type="button" id="startAudioButton">🎙️ Start Mic</button>
+      <button type="button" id="startAudioButton">🎙️ Talk to Me</button>
       <button type="button" id="stopAudioButton" disabled>⏸️ Pause</button>
       <button type="button" id="endInterviewButton" disabled>✓ End Interview</button>
     </div>
-    <div id="statusBar" class="status-bar ready">Click "Start Mic" to begin</div>
+    <div id="statusBar" class="status-bar ready">Click "Talk to Me" to begin</div>
     <div id="messages"></div>
   </div>
 </body>

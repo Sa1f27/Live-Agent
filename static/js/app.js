@@ -274,7 +274,7 @@ console.log("[INIT] stopAudioButton:", stopAudioButton);
 console.log("[INIT] endInterviewButton:", endInterviewButton);
 
 startAudioButton.addEventListener("click", () => {
-  console.log("[BUTTON] Start Mic clicked!");
+  console.log("[BUTTON] Talk to Me clicked!");
   
   startAudioButton.disabled = true;
   
