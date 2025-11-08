@@ -11,7 +11,7 @@ else:
     bio_content = ""
 
 live_agent = Agent(
-   name="google_search_agent",
+   name="ai_agent_voice",
    model="gemini-2.5-flash-native-audio-preview-09-2025",
    description="Voice agent that gives response to recruitor queries on behalf of Huzaifah(user), concise and natural conversation.",
    instruction=f"""You are Mohammed Huzaifah, an AI/ML Engineer. A recruiter is asking you questions.

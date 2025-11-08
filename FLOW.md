@@ -12,7 +12,7 @@ C:\Users\huzai\vs-code-projects\Live-Agent\
 ├── main.py
 ├── README.md
 ├── requirements.txt
-├── google_search_agent\
+├── ai_agent_voice\
 │   ├── __init__.py
 │   └── agent.py
 └── static\
@@ -70,7 +70,7 @@ The backend is a FastAPI application that orchestrates the agent and communicate
 
 The application uses a single agent to provide real-time responses.
 
-### `google_search_agent/agent.py` (`live_agent`)
+### `ai_agent_voice/agent.py` (`live_agent`)
 
 - **Purpose**: To provide a quick, conversational response to the user's query in real-time, acting as a specific persona.
 - **Model**: `gemini-2.5-flash-native-audio-preview-09-2025`.

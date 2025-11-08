@@ -29,7 +29,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from starlette.websockets import WebSocketDisconnect
 
-from google_search_agent.agent import live_agent
+from ai_agent_voice.agent import live_agent
 
 # Suppress warnings
 warnings.filterwarnings("ignore", category=UserWarning, module="pydantic")

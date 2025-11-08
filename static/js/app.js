@@ -78,6 +78,11 @@ function connectWebsocket() {
       // Reset for next turn
       currentTurnDiv = null;
       hideStatus();
+      
+      // Reset avatars
+      if (window.setUserActive) window.setUserActive(false);
+      if (window.setAiActive) window.setAiActive(false);
+      if (window.hideThinking) window.hideThinking();
       return;
     }
 
@@ -86,12 +91,18 @@ function connectWebsocket() {
       if (audioPlayerNode) {
         audioPlayerNode.port.postMessage({ command: "endOfAudio" });
       }
+      if (window.setAiActive) window.setAiActive(false);
+      if (window.hideThinking) window.hideThinking();
       return;
     }
 
     // If it's audio, play it
     if (message_from_server.mime_type == "audio/pcm" && audioPlayerNode) {
       audioPlayerNode.port.postMessage(base64ToArray(message_from_server.data));
+      // AI is speaking via audio
+      if (window.setAiActive) window.setAiActive(true);
+      if (window.setUserActive) window.setUserActive(false);
+      if (window.hideThinking) window.hideThinking();
     }
     
     // If it's a text, print it (including transcripts)
@@ -114,6 +125,11 @@ function connectWebsocket() {
           currentInputTranscriptId = "input_transcript_" + Math.random().toString(36).substring(7);
         }
         messageId = currentInputTranscriptId;
+        
+        // User is speaking
+        if (window.setUserActive) window.setUserActive(true);
+        if (window.setAiActive) window.setAiActive(false);
+        if (window.hideThinking) window.hideThinking();
       } else if (message_from_server.is_output_transcript) {
         messageType = "output_transcript";
         messageClass = "output-transcript-message";
@@ -122,6 +138,16 @@ function connectWebsocket() {
           currentOutputTranscriptId = "output_transcript_" + Math.random().toString(36).substring(7);
         }
         messageId = currentOutputTranscriptId;
+        
+        // AI is speaking
+        if (window.setAiActive) window.setAiActive(true);
+        if (window.setUserActive) window.setUserActive(false);
+        if (window.hideThinking) window.hideThinking();
+      } else {
+        // Agent is thinking/processing
+        if (window.showThinking) window.showThinking();
+        if (window.setAiActive) window.setAiActive(true);
+        if (window.setUserActive) window.setUserActive(false);
       }
       
       // Create or update message
@@ -173,6 +199,12 @@ function connectWebsocket() {
 
   websocket.onclose = function () {
     console.log("WebSocket connection closed.");
+    
+    // Reset avatars on disconnect
+    if (window.setUserActive) window.setUserActive(false);
+    if (window.setAiActive) window.setAiActive(false);
+    if (window.hideThinking) window.hideThinking();
+    
     if (reconnectImmediately) {
       reconnectImmediately = false;
       connectWebsocket();
@@ -290,6 +322,9 @@ startAudioButton.addEventListener("click", () => {
       clearInterval(countdownInterval);
       showStatus("🎙️ Recording... Speak now", "recording");
       
+      // Activate user avatar when recording starts
+      if (window.setUserActive) window.setUserActive(true);
+      
       // Now actually start audio
       if (stopAudioButton) stopAudioButton.disabled = false;
       if (endInterviewButton) endInterviewButton.disabled = false;
@@ -324,6 +359,12 @@ if (stopAudioButton) {
       audioRecorderNode = null;
     }
     if (startAudioButton) startAudioButton.disabled = false;
+    
+    // Reset avatars when stopping
+    if (window.setUserActive) window.setUserActive(false);
+    if (window.setAiActive) window.setAiActive(false);
+    if (window.hideThinking) window.hideThinking();
+    
     hideStatus();
   });
 }
@@ -351,6 +392,11 @@ if (endInterviewButton) {
     }
     if (startAudioButton) startAudioButton.disabled = false;
     
+    // Reset avatars
+    if (window.setUserActive) window.setUserActive(false);
+    if (window.setAiActive) window.setAiActive(false);
+    if (window.hideThinking) window.hideThinking();
+    
     // Show completion message
     showStatus("Interview ended. Thank you!", "ready");
     
@@ -364,6 +410,10 @@ if (endInterviewButton) {
 // Audio recorder handler
 function audioRecorderHandler(pcmData) {
   audioBuffer.push(new Uint8Array(pcmData));
+  
+  // User is speaking - activate user avatar
+  if (window.setUserActive) window.setUserActive(true);
+  if (window.setAiActive) window.setAiActive(false);
   
   if (!bufferTimer) {
     bufferTimer = setInterval(sendBufferedAudio, 200);
