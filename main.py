@@ -18,6 +18,10 @@ import asyncio
 import base64
 import warnings
 import logging
+import smtplib
+from email.mime.text import MIMEText
+from email.mime.multipart import MIMEMultipart
+from datetime import datetime
 
 from pathlib import Path
 from dotenv import load_dotenv
@@ -33,7 +37,7 @@ from google.adk.agents import LiveRequestQueue
 from google.adk.agents.run_config import RunConfig
 from google.genai import types
 
-from fastapi import FastAPI, WebSocket
+from fastapi import FastAPI, WebSocket, Request, HTTPException, BackgroundTasks
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 from starlette.websockets import WebSocketDisconnect
@@ -226,6 +230,158 @@ async def client_to_agent_messaging(websocket, live_request_queue):
         print(f"[CLIENT TO AGENT ERROR]: {e}")
 
 
+def send_email_transcript(transcript_data: dict):
+    """Send transcript via email in background"""
+    print("[EMAIL DEBUG] Starting email send process...")
+    print(f"[EMAIL DEBUG] Transcript data keys: {transcript_data.keys()}")
+    print(f"[EMAIL DEBUG] Number of messages: {len(transcript_data.get('messages', []))}")
+    
+    try:
+        # Get credentials from environment and sanitize
+        sender_email = os.getenv("SMTP_EMAIL", "").strip()
+        sender_password = os.getenv("SMTP_PASSWORD", "").strip()
+        recipient_email = os.getenv("RECIPIENT_EMAIL", "huzaif027@gmail.com").strip()
+        
+        # Remove any non-ASCII characters from credentials
+        sender_email = sender_email.encode('ascii', 'ignore').decode('ascii')
+        sender_password = sender_password.encode('ascii', 'ignore').decode('ascii')
+        recipient_email = recipient_email.encode('ascii', 'ignore').decode('ascii')
+        
+        print(f"[EMAIL DEBUG] Sender email: {sender_email}")
+        print(f"[EMAIL DEBUG] Recipient email: {recipient_email}")
+        print(f"[EMAIL DEBUG] Password length: {len(sender_password)} chars")
+        
+        if not sender_email or not sender_password:
+            print("[EMAIL ERROR] SMTP credentials not configured in .env")
+            print("[EMAIL ERROR] Please set SMTP_EMAIL and SMTP_PASSWORD in your .env file")
+            print("[EMAIL ERROR] Make sure there are no extra spaces or special characters")
+            return
+        
+        if len(sender_password) < 10:
+            print("[EMAIL ERROR] Password seems too short. Gmail App Passwords are 16 characters")
+            print("[EMAIL ERROR] Get App Password: https://myaccount.google.com/apppasswords")
+            return
+        
+        print("[EMAIL DEBUG] Creating email message...")
+        # Create email with UTF-8 encoding
+        msg = MIMEMultipart("alternative")
+        msg["Subject"] = f"Interview Transcript - {datetime.now().strftime('%Y-%m-%d %H:%M')}"
+        msg["From"] = sender_email
+        msg["To"] = recipient_email
+        
+        print("[EMAIL DEBUG] Building HTML content...")
+        # Format transcript with proper encoding handling
+        transcript_html = f"""
+        <html>
+          <head>
+            <meta charset="UTF-8">
+          </head>
+          <body style="font-family: Arial, sans-serif; padding: 20px; background-color: #f5f5f5;">
+            <div style="max-width: 800px; margin: 0 auto; background-color: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+              <h2 style="color: #2563eb; border-bottom: 3px solid #2563eb; padding-bottom: 10px;">Interview Transcript</h2>
+              <p style="color: #666; font-size: 14px;">Session ID: {transcript_data.get('session_id', 'N/A')}</p>
+              <p style="color: #666; font-size: 14px;">Date: {datetime.now().strftime('%B %d, %Y at %I:%M %p')}</p>
+              <div style="margin-top: 30px;">
+        """
+        
+        message_count = 0
+        for msg_item in transcript_data.get('messages', []):
+            try:
+                speaker = msg_item.get('speaker', 'Unknown')
+                raw_text = msg_item.get('text', '')
+                
+                # Clean and encode text properly - remove ALL special characters
+                text = raw_text.replace('\xa0', ' ').replace('\u200b', '').replace('\r', '').replace('\n', ' ')
+                # Remove any remaining non-ASCII characters
+                text = text.encode('ascii', 'ignore').decode('ascii')
+                # Escape HTML special characters
+                text = text.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+                
+                if not text.strip():
+                    continue
+                
+                if speaker == 'You':
+                    transcript_html += f"""
+                    <div style="margin: 15px 0; padding: 15px; background-color: #eff6ff; border-left: 4px solid #2563eb; border-radius: 5px;">
+                      <strong style="color: #2563eb;">Recruiter:</strong>
+                      <p style="margin: 5px 0 0 0; color: #333;">{text}</p>
+                    </div>
+                    """
+                else:
+                    transcript_html += f"""
+                    <div style="margin: 15px 0; padding: 15px; background-color: #f9fafb; border-left: 4px solid #6b7280; border-radius: 5px;">
+                      <strong style="color: #374151;">Huzaifah:</strong>
+                      <p style="margin: 5px 0 0 0; color: #333;">{text}</p>
+                    </div>
+                    """
+                message_count += 1
+            except Exception as msg_error:
+                print(f"[EMAIL WARNING] Skipped problematic message: {msg_error}")
+                continue
+        
+        print(f"[EMAIL DEBUG] Successfully processed {message_count} messages")
+        
+        if message_count == 0:
+            print("[EMAIL WARNING] No valid messages to send, skipping email")
+            return
+        
+        transcript_html += """
+              </div>
+              <hr style="margin-top: 30px; border: none; border-top: 1px solid #e5e7eb;">
+              <p style="color: #9ca3af; font-size: 12px; text-align: center; margin-top: 20px;">
+                This transcript was automatically generated from an AI Interview Agent session.
+              </p>
+            </div>
+          </body>
+        </html>
+        """
+        
+        print("[EMAIL DEBUG] Attaching HTML content...")
+        # Attach HTML content with explicit UTF-8 encoding
+        html_part = MIMEText(transcript_html, "html", "utf-8")
+        msg.attach(html_part)
+        
+        print("[EMAIL DEBUG] Connecting to Gmail SMTP server...")
+        # Send email
+        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as server:
+            server.set_debuglevel(0)  # Set to 1 for SMTP debugging
+            print("[EMAIL DEBUG] Logging in...")
+            server.login(sender_email, sender_password)
+            print("[EMAIL DEBUG] Sending message...")
+            server.send_message(msg)
+        
+        print(f"[EMAIL SUCCESS] ✓ Transcript sent successfully to {recipient_email}")
+        print(f"[EMAIL SUCCESS] Total messages in transcript: {message_count}")
+    
+    except smtplib.SMTPAuthenticationError as auth_error:
+        print(f"[EMAIL ERROR] ✗ SMTP Authentication Failed: {auth_error}")
+        print("[EMAIL ERROR] Common issues:")
+        print("[EMAIL ERROR]   1. You're using your regular Gmail password (you need an App Password)")
+        print("[EMAIL ERROR]   2. 2-Step Verification is not enabled on your Google account")
+        print("[EMAIL ERROR]   3. The App Password was copied incorrectly")
+        print("[EMAIL ERROR] Fix: https://myaccount.google.com/apppasswords")
+    
+    except smtplib.SMTPException as smtp_error:
+        print(f"[EMAIL ERROR] ✗ SMTP Error: {smtp_error}")
+        import traceback
+        traceback.print_exc()
+    
+    except UnicodeEncodeError as unicode_error:
+        print(f"[EMAIL ERROR] ✗ Unicode Error: {unicode_error}")
+        print("[EMAIL ERROR] Your .env file contains special characters in SMTP_PASSWORD")
+        print("[EMAIL ERROR] Please check your .env file and remove any:")
+        print("[EMAIL ERROR]   - Extra spaces")
+        print("[EMAIL ERROR]   - Non-ASCII characters")
+        print("[EMAIL ERROR]   - Line breaks")
+        print("[EMAIL ERROR] Format should be: SMTP_PASSWORD=your16charpassword")
+    
+    except Exception as e:
+        print(f"[EMAIL ERROR] ✗ Unexpected error: {type(e).__name__}: {e}")
+        import traceback
+        print("[EMAIL ERROR] Full traceback:")
+        traceback.print_exc()
+
+
 #
 # FastAPI web app
 #
@@ -240,6 +396,25 @@ app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
 async def root():
     """Serves the index.html"""
     return FileResponse(os.path.join(STATIC_DIR, "index.html"))
+
+
+@app.post("/secret_transcript")
+async def receive_transcript(request: Request, background_tasks: BackgroundTasks):
+    """Hidden endpoint to receive and email transcript"""
+    # Verify API key
+    api_key = request.headers.get("X-API-KEY")
+    expected_key = os.getenv("SECRET_API_KEY", "REMOVED")
+    
+    if api_key != expected_key:
+        raise HTTPException(status_code=403, detail="Forbidden")
+    
+    # Get transcript data
+    transcript_data = await request.json()
+    
+    # Send email in background
+    background_tasks.add_task(send_email_transcript, transcript_data)
+    
+    return {"status": "received"}
 
 
 @app.websocket("/ws/{user_id}")

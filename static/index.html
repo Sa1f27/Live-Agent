@@ -1,250 +1,425 @@
 <!doctype html>
 <html>
-  <head>
-    <title>AI Interview Agent</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <script src="/static/js/app.js?v=3" type="module"></script>
-    <link rel="icon" href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%232563eb"/><path d="M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zm-5 7a5 5 0 0 0 10 0h-1.5a3.5 3.5 0 0 1-7 0H7z" fill="white"/></svg>' />
-    <style>
-      :root {
-        --bg: #1a1d23;
-        --card: #24282f;
-        --text: #e4e6eb;
-        --muted: #9ca3af;
-        --border: #374151;
-        --accent: #3b82f6;
-        --accent-weak: #1e3a5f;
-        --success: #10b981;
-        --danger: #ef4444;
+
+<head>
+  <title>AI Interview Agent</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <script src="/static/js/app.js?v=4" type="module"></script>
+  <link rel="icon"
+    href='data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="%232563eb"/><path d="M12 4a3 3 0 0 0-3 3v4a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3zm-5 7a5 5 0 0 0 10 0h-1.5a3.5 3.5 0 0 1-7 0H7z" fill="white"/></svg>' />
+  <style>
+    :root {
+      --bg: #0f1419;
+      --bg-secondary: #1a1f2e;
+      --card: #1e2433;
+      --card-hover: #252b3b;
+      --text: #f1f3f5;
+      --text-secondary: #9ba1ab;
+      --muted: #6c7685;
+      --border: #2d3748;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --accent-weak: #1e3a8a;
+      --success: #10b981;
+      --success-bg: #064e3b;
+      --danger: #ef4444;
+      --danger-hover: #dc2626;
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen', 'Ubuntu', 'Cantarell', sans-serif;
+      background: linear-gradient(135deg, var(--bg) 0%, var(--bg-secondary) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px;
+    }
+
+    .container {
+      max-width: 1000px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .topbar {
+      text-align: center;
+      padding: 40px 20px;
+      background: linear-gradient(135deg, rgba(59, 130, 246, 0.1) 0%, rgba(37, 99, 235, 0.05) 100%);
+      border-radius: 20px;
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .topbar::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: -100%;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.1), transparent);
+      animation: shimmer 3s infinite;
+    }
+
+    @keyframes shimmer {
+      0% {
+        left: -100%;
       }
-    
-      body {
-        font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
-        max-width: 900px;
-        margin: 0 auto;
-        padding: 16px;
-        background: var(--bg);
-        color: var(--text);
+
+      100% {
+        left: 100%;
       }
-    
-      .topbar {
-        text-align: center;
-        margin: 0 0 24px 0;
-        padding: 32px 20px;
-        border-bottom: 2px solid var(--border);
+    }
+
+    .brand {
+      font-weight: 800;
+      font-size: 36px;
+      background: linear-gradient(135deg, #3b82f6 0%, #60a5fa 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .brand-sub {
+      color: var(--text-secondary);
+      font-weight: 500;
+      font-size: 16px;
+      position: relative;
+      z-index: 1;
+    }
+
+    .controls {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .controls button {
+      padding: 14px 28px;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 15px;
+      transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1), 0 2px 4px rgba(0, 0, 0, 0.06);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .controls button::before {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+
+    .controls button:hover::before {
+      width: 300px;
+      height: 300px;
+    }
+
+    #startAudioButton {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+      color: #fff;
+      position: relative;
+    }
+
+    #startAudioButton:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 12px rgba(59, 130, 246, 0.3), 0 4px 6px rgba(59, 130, 246, 0.2);
+    }
+
+    #startAudioButton:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    #startAudioButton:disabled {
+      background: linear-gradient(135deg, var(--border) 0%, var(--card) 100%);
+      cursor: not-allowed;
+      transform: none;
+      opacity: 0.5;
+    }
+
+    #stopAudioButton {
+      background: linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%);
+      color: #000;
+    }
+
+    #stopAudioButton:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 12px rgba(251, 191, 36, 0.3), 0 4px 6px rgba(251, 191, 36, 0.2);
+    }
+
+    #stopAudioButton:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    #stopAudioButton:disabled {
+      background: linear-gradient(135deg, var(--border) 0%, var(--card) 100%);
+      cursor: not-allowed;
+      transform: none;
+      opacity: 0.5;
+      color: var(--muted);
+    }
+
+    #endInterviewButton {
+      background: linear-gradient(135deg, var(--danger) 0%, var(--danger-hover) 100%);
+      color: #fff;
+    }
+
+    #endInterviewButton:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 12px rgba(239, 68, 68, 0.3), 0 4px 6px rgba(239, 68, 68, 0.2);
+    }
+
+    #endInterviewButton:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    #endInterviewButton:disabled {
+      background: linear-gradient(135deg, var(--border) 0%, var(--card) 100%);
+      cursor: not-allowed;
+      transform: none;
+      opacity: 0.5;
+      color: var(--muted);
+    }
+
+    #messages {
+      height: 65vh;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      padding: 20px;
+      background: var(--card);
+      border-radius: 16px;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    }
+
+    #messages::-webkit-scrollbar {
+      width: 8px;
+    }
+
+    #messages::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+      border-radius: 4px;
+    }
+
+    #messages::-webkit-scrollbar-thumb {
+      background: var(--border);
+      border-radius: 4px;
+      transition: background 0.3s;
+    }
+
+    #messages::-webkit-scrollbar-thumb:hover {
+      background: var(--muted);
+    }
+
+    .conversation-turn {
+      background: none;
+      border: none;
+      border-radius: 0;
+      padding: 0;
+      margin: 0 0 24px 0;
+      box-shadow: none;
+    }
+
+    .user-message,
+    .agent-message {
+      margin: 12px 0;
+      padding: 14px 18px;
+      border-radius: 20px;
+      max-width: 80%;
+      line-height: 1.6;
+      border: none;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      animation: messageSlideIn 0.3s ease-out;
+    }
+
+    @keyframes messageSlideIn {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
       }
-    
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    .user-message {
+      margin-left: auto;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-hover) 100%);
+      color: #ffffff;
+      border-radius: 20px 20px 4px 20px;
+    }
+
+    .agent-message {
+      margin-right: auto;
+      background: linear-gradient(135deg, var(--card-hover) 0%, var(--card) 100%);
+      color: var(--text);
+      border-radius: 20px 20px 20px 4px;
+      border: 1px solid var(--border);
+    }
+
+    .input-transcript-message,
+    .output-transcript-message {
+      background: none;
+      border: none;
+      padding: 0 12px;
+      margin: -6px 0 18px 0;
+      font-style: italic;
+      opacity: 0.85;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .input-transcript-message {
+      text-align: right;
+    }
+
+    .output-transcript-message {
+      text-align: left;
+    }
+
+    .user-message .message-label,
+    .user-message .message-text {
+      color: #ffffff;
+    }
+
+    .agent-message .message-label {
+      font-weight: 700;
+      color: var(--text);
+      margin-right: 8px;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+    }
+
+    .agent-message .message-text {
+      color: var(--text-secondary);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .status-bar {
+      display: block;
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      transition: all 0.3s ease;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    }
+
+    .status-bar:empty {
+      display: none;
+    }
+
+    .status-bar.recording {
+      background: linear-gradient(135deg, var(--success-bg) 0%, rgba(16, 185, 129, 0.1) 100%);
+      border: 1px solid var(--success);
+      color: #6ee7b7;
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0.8;
+      }
+    }
+
+    .status-bar.processing {
+      background: linear-gradient(135deg, var(--accent-weak) 0%, rgba(59, 130, 246, 0.1) 100%);
+      border: 1px solid var(--accent);
+      color: #93c5fd;
+    }
+
+    .status-bar.ready {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .status-bar.initializing {
+      background: linear-gradient(135deg, rgba(251, 191, 36, 0.15) 0%, rgba(245, 158, 11, 0.05) 100%);
+      border: 1px solid #fbbf24;
+      color: #fcd34d;
+    }
+
+    h1 {
+      display: none;
+    }
+
+    @media (max-width: 768px) {
+      .container {
+        padding: 10px;
+      }
+
       .brand {
-        font-weight: 800;
-        font-size: 32px;
-        color: var(--text);
-        letter-spacing: -0.5px;
-        margin-bottom: 8px;
+        font-size: 28px;
       }
-    
-      .brand-sub {
-        color: var(--muted);
-        font-weight: 500;
-        font-size: 16px;
-      }
-    
-      .controls {
-        display: flex;
-        gap: 10px;
-        align-items: center;
-        justify-content: center;
-        margin: 10px 0 20px 0;
-      }
-    
+
       .controls button {
-        padding: 10px 16px;
-        border: none;
-        border-radius: 8px;
-        cursor: pointer;
-        font-weight: 600;
-        box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+        padding: 12px 20px;
+        font-size: 14px;
       }
-    
-      #startAudioButton {
-        background-color: #2563eb;
-        color: #fff;
-      }
-    
-      #startAudioButton:hover:not(:disabled) {
-        background-color: #1d4ed8;
-      }
-    
-      #startAudioButton:disabled {
-        background-color: #4b5563;
-        cursor: not-allowed;
-      }
-    
-      #stopAudioButton {
-        background-color: #dc2626;
-        color: #fff;
-      }
-    
-      #stopAudioButton:hover:not(:disabled) {
-        background-color: #b91c1c;
-      }
-    
-      #stopAudioButton:disabled {
-        background-color: #4b5563;
-        cursor: not-allowed;
-      }
-    
-      #messages {
-        height: 70vh;
-        overflow-y: auto;
-        border: 1px solid var(--border);
-        padding: 14px;
-        background-color: var(--card);
-        border-radius: 12px;
-        box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04);
-      }
-    
-      /* --- NEW STYLES START HERE --- */
-    
-      /* Reset the turn container to remove its border/shadow */
-      .conversation-turn {
-        background: none;
-        border: none;
-        border-radius: 0;
-        padding: 0;
-        margin: 0;
-        box-shadow: none;
-      }
-    
-      /* Base style for message bubbles */
+
       .user-message,
       .agent-message {
-        margin: 10px 0;
-        padding: 12px 16px;
-        border-radius: 18px;
-        max-width: 75%;
-        /* Bubbles don't take full width */
-        line-height: 1.5;
-        border: none;
-        /* Remove old border-left */
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        max-width: 85%;
       }
-    
-      /* User message: Aligned right */
-      .user-message {
-        margin-left: auto;
-        /* Aligns to the right */
-        background-color: var(--accent);
-        /* User's color (blue) */
-        color: #ffffff;
-        /* "Tail" effect on bottom-right */
-        border-radius: 18px 18px 5px 18px;
-      }
-    
-      /* Agent message: Aligned left */
-      .agent-message {
-        margin-right: auto;
-        /* Aligns to the left */
-        background-color: #374151;
-        /* Agent's color (neutral gray) */
-        color: var(--text);
-        /* "Tail" effect on bottom-left */
-        border-radius: 18px 18px 18px 5px;
-      }
-    
-      /* Base style for subtitles */
-      .input-transcript-message,
-      .output-transcript-message {
-        background: none;
-        border: none;
-        padding: 0 12px;
-        margin: -4px 0 16px 0;
-        /* Positioned just below the bubble */
-        font-style: italic;
-        opacity: 1;
-        font-size: 13px;
-        color: var(--muted);
-      }
-    
-      /* User subtitle: Aligned right */
-      .input-transcript-message {
-        text-align: right;
-      }
-    
-      /* Agent subtitle: Aligned left */
-      .output-transcript-message {
-        text-align: left;
-      }
-    
-      /* Ensure text inside bubbles has correct color */
-      .user-message .message-label,
-      .user-message .message-text {
-        color: #ffffff;
-      }
-    
-      .agent-message .message-label {
-        font-weight: bold;
-        color: var(--text);
-        margin-right: 8px;
-        font-size: 14px;
-      }
-    
-      .agent-message .message-text {
-        color: var(--text);
-        font-size: 14px;
-        line-height: 1.6;
-      }
-    
-      /* --- STATUS BAR (Unchanged) --- */
-      .status-bar {
-        display: block;
-        padding: 8px 12px;
-        border-radius: 8px;
-        font-size: 14px;
-        font-weight: 600;
-        margin: 8px 0;
-        text-align: center;
-        background: #1f2937;
-        border: 1px solid var(--border);
-        color: var(--muted);
-      }
-    
-      .status-bar:empty {
-        display: none;
-      }
+    }
+  </style>
+</head>
 
-      .status-bar.recording {
-        background: #064e3b;
-        border: 1px solid var(--success);
-        color: #6ee7b7;
-      }
-
-      .status-bar.processing {
-        background: var(--accent-weak);
-        border: 1px solid #3b82f6;
-        color: #93c5fd;
-      }
-      
-      .status-bar.ready {
-        background: #1f2937;
-        border: 1px solid var(--border);
-        color: var(--muted);
-      }
-      
-      h1 { display: none; }
-    </style>
-  </head>
-
-  <body>
+<body>
+  <div class="container">
     <div class="topbar">
       <div class="brand">AI Interview Agent</div>
       <div class="brand-sub">Voice Conversation with Huzaifah</div>
     </div>
     <div class="controls">
-      <button type="button" id="startAudioButton">Start Mic</button>
-      <button type="button" id="stopAudioButton" disabled>Stop Mic</button>
+      <button type="button" id="startAudioButton">🎙️ Start Mic</button>
+      <button type="button" id="stopAudioButton" disabled>⏸️ Pause</button>
+      <button type="button" id="endInterviewButton" disabled>✓ End Interview</button>
     </div>
     <div id="statusBar" class="status-bar ready">Click "Start Mic" to begin</div>
     <div id="messages"></div>
-  </body>
+  </div>
+</body>
 
 </html>
