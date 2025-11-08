@@ -6,14 +6,12 @@ This document outlines the architecture and data flow of the Live-Agent applicat
 C:\Users\huzai\vs-code-projects\Live-Agent\
 ├── .dockerignore
 ├── .gitignore
+├── BIO.txt
 ├── Dockerfile
 ├── FLOW.md
 ├── main.py
 ├── README.md
 ├── requirements.txt
-├── detail_agent\
-│   ├── __init__.py
-│   └── agent.py
 ├── google_search_agent\
 │   ├── __init__.py
 │   └── agent.py
@@ -36,17 +34,14 @@ The frontend is responsible for the user interface and interaction.
 - **Features**:
     - **"Start Mic" button**: Initiates the audio recording and WebSocket connection.
     - **"Stop Mic" button**: Stops the audio recording.
-    - **Messages display area**: Shows the conversation transcripts and detailed analysis.
-- **Libraries**:
-    - **Chart.js**: Used for rendering the trend analysis charts.
+    - **Messages display area**: Shows the conversation transcripts.
 
 ### `app.js`
 - **Purpose**: This is the core JavaScript file that manages the frontend logic.
 - **Functionality**:
     - **WebSocket Communication**: Establishes and manages the WebSocket connection with the backend.
-    - **DOM Manipulation**: Dynamically updates the HTML to display messages, transcripts, and analysis.
+    - **DOM Manipulation**: Dynamically updates the HTML to display messages and transcripts.
     - **Event Handling**: Manages clicks on the "Start Mic" and "Stop Mic" buttons.
-    - **Chart Rendering**: Receives chart data from the backend and uses Chart.js to render the charts.
 
 ### `audio-player.js` & `pcm-player-processor.js`
 - **Purpose**: These files are responsible for playing the audio stream received from the backend.
@@ -58,39 +53,28 @@ The frontend is responsible for the user interface and interaction.
 
 ## Backend (`main.py`)
 
-The backend is a FastAPI application that orchestrates the agents and communicates with the frontend.
+The backend is a FastAPI application that orchestrates the agent and communicates with the frontend.
 
 - **Purpose**: To serve the frontend, manage WebSocket connections, and run the agent logic.
 - **Framework**: FastAPI.
 - **Key Features**:
     - **Static File Serving**: Serves the `index.html` and other static files.
     - **WebSocket Endpoint (`/ws/{user_id}`)**: Handles real-time, bidirectional communication with the client.
-    - **Agent Orchestration**: Manages the two-agent setup (`live_agent` and `detail_analysis_agent`).
+    - **Agent Orchestration**: Manages the `live_agent`.
 
-## Agents
+## Agent
 
-The application uses a two-agent architecture to provide both real-time responses and detailed analysis.
+The application uses a single agent to provide real-time responses.
 
 ### `google_search_agent/agent.py` (`live_agent`)
-- **Purpose**: To provide a quick, conversational response to the user's query in real-time.
-- **Model**: `gemini-2.5-flash-native-audio-preview-09-2025` (optimized for live voice interaction).
+- **Purpose**: To provide a quick, conversational response to the user's query in real-time, acting as a specific persona.
+- **Model**: `gemini-2.5-flash-native-audio-preview-09-2025`.
 - **Functionality**:
     - Processes the user's audio input.
     - Transcribes the audio to text.
-    - Uses Google Search to find relevant information.
-    - Generates a brief, conversational audio response.
+    - Uses Google Search to find relevant information for external queries.
+    - Generates a conversational audio response based on the persona defined in `BIO.txt`.
     - Sends the audio response and conversation transcripts back to the frontend.
-
-### `detail_agent/agent.py` (`detail_analysis_agent`)
-- **Purpose**: To provide a more in-depth analysis of the conversation after the initial interaction.
-- **Model**: `gemini-2.5-flash`.
-- **Functionality**:
-    - Is triggered after the `live_agent` completes its turn.
-    - Retrieves the conversation transcripts from the shared session state.
-    - Analyzes the transcripts to determine if a trend analysis is required.
-    - If needed, it uses Google Search to gather historical data.
-    - Generates a JSON object containing data for charts and key insights.
-    - Sends the JSON object to the frontend for display.
 
 ## Application Data Flow
 
@@ -101,18 +85,10 @@ The application uses a two-agent architecture to provide both real-time response
     - The audio is sent in PCM format to the backend via the WebSocket.
 4.  **Live Agent Processing (Backend)**:
     - `main.py` receives the audio and passes it to the `live_agent`.
-    - The `live_agent` processes the audio, gets an answer from Google Search, and generates an audio response and transcripts.
+    - The `live_agent` processes the audio, gets an answer from Google Search if needed, and generates an audio response and transcripts based on its persona.
 5.  **Response (Server to Client)**:
     - The backend streams the audio response and transcripts back to the client.
 6.  **Frontend Update (Live)**:
     - `app.js` plays the received audio.
     - The conversation transcripts are displayed in the UI.
-7.  **Detailed Analysis Trigger (Backend)**:
-    - After the live interaction, `main.py` triggers the `detail_analysis_agent`, passing the transcripts.
-8.  **Detailed Analysis Processing (Backend)**:
-    - The `detail_analysis_agent` analyzes the conversation, performs a search if needed, and creates a JSON object with chart data and insights.
-9.  **Detailed Analysis (Server to Client)**:
-    - The backend sends the JSON object to the client.
-10. **Frontend Update (Detailed)**:
-    - `app.js` receives the JSON, and if it contains chart data, it uses Chart.js to render a chart and display the insights in the "Detailed Analysis" section.
-11. **Termination**: The user clicks "Stop Mic" to end the session.
+7.  **Termination**: The user clicks "Stop Mic" to end the session.
