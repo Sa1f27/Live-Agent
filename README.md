@@ -1,6 +1,11 @@
-# Live Agent with Google Search
+# 🎙️ Live Agent: Real-time Speech-to-Speech AI 
+### This is a Live Agent for me (Huzaifah), a fully autonomous, conversational AI agent. It operates on a real-time speech-to-speech model, allowing it to listen, think, and respond vocally in a continuous, natural conversation flow.
 
-This application demonstrates a real-time, conversational AI agent using Google's ADK and Gemini models. The agent can engage in natural conversation, answer questions based on a predefined persona, and use Google Search for external queries.
+The agent is built to be "persona-driven," meaning it can adopt a specific character, knowledge base, or role. The primary demonstration is a seamless, one-on-one interview conducted entirely by the AI, showcasing its ability to handle dynamic, unscripted conversation without any human intervention.
+
+
+<img width="1859" height="846" alt="image" src="https://github.com/user-attachments/assets/1dbce6bb-4c19-46e9-a398-c258dd230503" />
+
 
 ## Features
 
