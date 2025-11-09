@@ -11,7 +11,6 @@ The agent is built to be "persona-driven," meaning it can adopt a specific chara
 
 - **Real-time Audio Streaming**: Bidirectional audio streaming for natural conversation.
 - **Persona-based Responses**: The agent adopts the persona of "Mohammed Huzaifah," an AI/ML Engineer, using a biography from `BIO.txt`.
-- **Google Search Integration**: The agent can use Google Search to answer questions outside its predefined knowledge.
 - **Transcript Display**: Real-time transcripts of both user and agent speech are displayed in the UI.
 - **Web-based UI**: A simple and clean web interface for interacting with the agent.
 
