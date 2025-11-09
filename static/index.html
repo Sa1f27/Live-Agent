@@ -170,6 +170,7 @@
     .controls {
       display: flex;
       justify-content: center;
+      justify-content: flex-start;
       flex-wrap: wrap;
       gap: 12px;
       padding: 14px 20px;
@@ -212,6 +213,7 @@
       background: rgba(255, 255, 255, 0.5);
       color: var(--text);
       border: 1px solid rgba(0, 0, 0, 0.1);
+      margin-left: auto;
     }
 
     #stopAudioButton:disabled {
@@ -258,6 +260,10 @@
       color: var(--text-light);
       text-align: center;
       transition: all 0.3s ease;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
     }
 
     .status-bar.recording {
@@ -270,6 +276,33 @@
       background: rgba(251, 191, 36, 0.2);
       color: #92400e;
       border-bottom-color: rgba(251, 191, 36, 0.3);
+    }
+
+    .status-bar.error {
+      background: rgba(239, 68, 68, 0.2);
+      color: #991b1b;
+      border-bottom-color: rgba(239, 68, 68, 0.3);
+    }
+
+    /* Loading Spinner */
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid rgba(0, 0, 0, 0.1);
+      border-top-color: var(--accent2);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      display: none;
+    }
+
+    .spinner.visible {
+      display: inline-block;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
     }
 
     /* Conversation */
@@ -605,12 +638,16 @@
     </div>
 
     <div class="controls">
-      <button type="button" id="startAudioButton">🎙️ Start Interview</button>
+      <button type="button" id="startAudioButton">🎙️ Talk to me</button>
+      <button type="button" id="endInterviewButton" disabled>✓ Conclude Interview</button>
+          <div id="statusBar" class="status-bar">
+            <span id="statusText">Click "Talk to me" to begin your conversation</span>
+            <div class="spinner" id="statusSpinner"></div>
+          </div>
       <button type="button" id="stopAudioButton" disabled>⏸️ Pause</button>
-      <button type="button" id="endInterviewButton" disabled>✓ End Interview</button>
     </div>
 
-    <div id="statusBar" class="status-bar">Click "Start Interview" to begin your conversation</div>
+
 
     <div class="conversation-wrapper">
       <div class="conversation">
@@ -640,7 +677,7 @@
     Best experienced on laptop or desktop using Chrome. Works on mobile too, though performance may vary at times.
   </div>
 
-  <script src="/static/js/app.js?v=6" type="module"></script>
+  <script src="/static/js/app.js?v=7" type="module"></script>
   <script type="module">
     // Avatar glow management
     function setUserActive(active) {

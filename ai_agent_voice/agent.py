@@ -1,5 +1,5 @@
 from google.adk.agents import Agent
-from google.adk.tools import google_search
+# from google.adk.tools import google_search
 from pathlib import Path
 
 # Load bio from BIO.txt
@@ -39,5 +39,5 @@ Answer naturally and conversationally, as if you were Huzaifah. Your personality
 
 Remember to always sound like Huzaifah - a skilled and passionate AI/ML engineer. Keep responses complete but concise like just 1 or 2 lines.
 """,
-   tools=[google_search],
+   tools=[],
 )

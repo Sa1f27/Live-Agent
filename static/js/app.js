@@ -29,8 +29,25 @@ function showStatus(message, type) {
     console.error("[STATUS] statusBar element not found!");
     return;
   }
-  statusBar.textContent = message;
+  
+  const statusText = document.getElementById("statusText");
+  const statusSpinner = document.getElementById("statusSpinner");
+  
+  if (statusText) {
+    statusText.textContent = message;
+  } else {
+    statusBar.textContent = message;
+  }
+  
   statusBar.className = "status-bar " + type;
+  
+  // Show spinner only for initializing state
+  if (type === "initializing" && statusSpinner) {
+    statusSpinner.classList.add("visible");
+  } else if (statusSpinner) {
+    statusSpinner.classList.remove("visible");
+  }
+  
   console.log("[STATUS] Applied class:", statusBar.className);
 }
 
@@ -38,7 +55,19 @@ function hideStatus() {
   console.log("[STATUS] Hiding status");
   if (!statusBar) return;
   statusBar.className = "status-bar ready";
-  statusBar.textContent = "Ready";
+  
+  const statusText = document.getElementById("statusText");
+  const statusSpinner = document.getElementById("statusSpinner");
+  
+  if (statusText) {
+    statusText.textContent = "Ready";
+  } else {
+    statusBar.textContent = "Ready";
+  }
+  
+  if (statusSpinner) {
+    statusSpinner.classList.remove("visible");
+  }
 }
 
 function createTurnContainer() {
@@ -280,20 +309,48 @@ import { startAudioPlayerWorklet } from "./audio-player.js";
 import { startAudioRecorderWorklet } from "./audio-recorder.js";
 
 // Start audio
-function startAudio() {
+async function startAudio() {
   // Start audio output
-  startAudioPlayerWorklet().then(([node, ctx]) => {
-    audioPlayerNode = node;
-    audioPlayerContext = ctx;
-  });
-  // Start audio input
-  startAudioRecorderWorklet(audioRecorderHandler).then(
-    ([node, ctx, stream]) => {
-      audioRecorderNode = node;
-      audioRecorderContext = ctx;
-      micStream = stream;
-    }
-  );
+  const [playerNode, playerCtx] = await startAudioPlayerWorklet();
+  audioPlayerNode = playerNode;
+  audioPlayerContext = playerCtx;
+  
+  // Start audio input (this can throw error if mic permission denied)
+  const [recorderNode, recorderCtx, stream] = await startAudioRecorderWorklet(audioRecorderHandler);
+  audioRecorderNode = recorderNode;
+  audioRecorderContext = recorderCtx;
+  micStream = stream;
+}
+
+// New function to handle microphone errors
+async function startAudioWithErrorHandling() {
+  try {
+    await startAudio();
+  } catch (error) {
+    console.error("[MIC ERROR]", error);
+    
+    // Show error message
+    const statusText = document.getElementById("statusText");
+    const statusSpinner = document.getElementById("statusSpinner");
+    statusSpinner.classList.remove("visible");
+    statusText.textContent = "⚠️ Microphone access denied. Please allow microphone access and try again.";
+    showStatus("⚠️ Microphone access denied. Please allow microphone access and try again.", "error");
+    
+    // Re-enable start button
+    startAudioButton.disabled = false;
+    if (stopAudioButton) stopAudioButton.disabled = true;
+    if (endInterviewButton) endInterviewButton.disabled = true;
+    
+    // Reset avatars
+    if (window.setUserActive) window.setUserActive(false);
+    if (window.setAiActive) window.setAiActive(false);
+    
+    // Clear error after 5 seconds
+    setTimeout(() => {
+      hideStatus();
+      statusText.textContent = "Click 'Start Interview' to try again";
+    }, 5000);
+  }
 }
 
 // Start the audio only when the user clicked the button
@@ -310,25 +367,35 @@ startAudioButton.addEventListener("click", () => {
   
   startAudioButton.disabled = true;
   
-  // Show initializing message with countdown
+  // Show initializing message with spinner
   let countdown = 6;
+  const statusText = document.getElementById("statusText");
+  const statusSpinner = document.getElementById("statusSpinner");
+  
+  statusText.textContent = `Initializing microphone... ${countdown}`;
+  statusSpinner.classList.add("visible");
   showStatus(`Initializing microphone... ${countdown}`, "initializing");
   
   const countdownInterval = setInterval(() => {
     countdown--;
     if (countdown > 0) {
-      showStatus(`Initializing microphone... ${countdown}`, "initializing");
+      statusText.textContent = `Initializing microphone... ${countdown}`;
     } else {
       clearInterval(countdownInterval);
+      statusSpinner.classList.remove("visible");
+      statusText.textContent = "🎙️ Recording... Speak now";
       showStatus("🎙️ Recording... Speak now", "recording");
       
       // Activate user avatar when recording starts
       if (window.setUserActive) window.setUserActive(true);
       
-      // Now actually start audio
+      // Now actually start audio with error handling
       if (stopAudioButton) stopAudioButton.disabled = false;
       if (endInterviewButton) endInterviewButton.disabled = false;
-      startAudio();
+      
+      // Start audio with mic permission error handling
+      startAudioWithErrorHandling();
+      
       is_audio = true;
       
       if (websocket && (websocket.readyState === WebSocket.OPEN || websocket.readyState === WebSocket.CONNECTING)) {
