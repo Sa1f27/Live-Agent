@@ -368,7 +368,7 @@ startAudioButton.addEventListener("click", () => {
   startAudioButton.disabled = true;
   
   // Show initializing message with spinner
-  let countdown = 6;
+  let countdown = 3;
   const statusText = document.getElementById("statusText");
   const statusSpinner = document.getElementById("statusSpinner");
   
