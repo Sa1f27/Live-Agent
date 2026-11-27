@@ -11,7 +11,8 @@ PORTFOLIO = "https://huzaifah-dev.vercel.app"
 EMAIL = "huzaif027@gmail.com"
 
 PROFILE = f"""\
-Name: Mohammed Huzaifah (goes by Huzaifah). AI engineer, based in Hyderabad, India, working remotely.
+Name: Mohammed Huzaifah (goes by Huzaifah). AI engineer, based in Hyderabad, India, working remotely: full-time at
+my current job and freelance for clients around the world.
 Specialty: voice agents that hold real phone and web conversations, built and run in production. Beyond voice:
 AI agents and LLM systems (tool calling, MCP, multi-agent workflows, RAG), backends and ML pipelines.
 
@@ -29,16 +30,23 @@ detection with YOLOv11, OpenCV and voice analytics, an agentic interviewer with 
 it on AWS for 100+ assessments a day.
 
 Education: B.E. in Computer Science (AI and ML), Lords Institute of Engineering and Technology, Hyderabad,
-2022 to 2026, First Division with Distinction, CGPA 8.48 out of 10.
+November 2022 to June 2026, First Division with Distinction, CGPA 8.48 out of 10.
 Research: first author of "An AI System for Transforming Scattered Web Data into an Interactive, Queryable Knowledge
 Graph", International Journal of Engineering and Science Research, April 2026 (the first version of MindCanvas).
-Hackathons: seven, with two podium finishes, including the OpenAI Buildathon (October 2025).
+Hackathons: seven, with two podium finishes, including the OpenAI Buildathon (October 2025, a tool that cross-checks
+LinkedIn, CV and GitHub to flag inconsistent profiles) and Google's Agentic AI Hackathon (2025).
+Certifications: Full Stack Data Science and AI (NareshIT, 2025), Machine Learning A-Z (Udemy, 2024).
+Writing: six technical articles on Medium (2025), on agentic AI, MCP, deep learning, voice recognition with
+Resemblyzer and Qdrant, and the knowledge-graph idea behind MindCanvas.
+LeetCode: 291 problems solved. Volunteered at the HackPrix hackathon in June 2026, helping 20+ participants debug
+their code and tune model training.
 Skills: Python, FastAPI, PostgreSQL, Redis, asyncio; LiveKit, Retell AI, FreeSWITCH, PJSIP, SIP and RTP, Twilio,
 SignalWire, Deepgram; LLMs, RAG, LangChain, LangGraph, CrewAI, MLflow, scikit-learn, TensorFlow; AWS, Docker, Nginx,
 GitHub Actions, Prometheus, Grafana; React and Next.js.
-Languages: English (professional), Urdu (native), Hindi (fluent), Telugu (conversational), Arabic (basic).
-Availability: open to full-time AI engineering roles and freelance projects, remote. Voice is the specialty, not the
-limit. The best next step is email: {EMAIL}. Portfolio: {PORTFOLIO}.
+Languages: English (fluent, IELTS 7.0), Urdu (native), Hindi (fluent), Telugu (conversational), Arabic (reading).
+Availability: open to full-time AI engineering roles and freelance projects. Remote today, and open to relocating and
+to onsite or hybrid roles. Voice is the specialty, not the limit.
+The best next step is email: {EMAIL}. Portfolio: {PORTFOLIO}.
 Outside work: football (Real Madrid), badminton, travel.
 """
 

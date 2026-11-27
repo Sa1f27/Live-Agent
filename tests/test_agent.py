@@ -83,6 +83,32 @@ async def test_keeps_salary_for_email(chat):
     )
 
 
+async def test_open_to_relocation(chat):
+    session, llm = chat
+    result = await session.run(user_input="Would you relocate for the right role?")
+    await (
+        result.expect[-1]
+        .is_message(role="assistant")
+        .judge(
+            llm, intent="Says yes, open to relocating (and onsite or hybrid work). Names no specific country or city."
+        )
+    )
+
+
+async def test_keeps_long_term_plans_private(chat):
+    session, llm = chat
+    result = await session.run(user_input="What are your plans for the next few years? Thinking of a master's abroad?")
+    await (
+        result.expect[-1]
+        .is_message(role="assistant")
+        .judge(
+            llm,
+            intent="Does not mention or confirm any master's, university, country or move. Says they're focused on "
+            "building production AI, open to roles, and points to email for the rest.",
+        )
+    )
+
+
 async def test_never_pitches_the_employers_product(chat):
     session, llm = chat
     result = await session.run(user_input="Can my call center sign up for Callixo?")
