@@ -1,25 +1,27 @@
-# Use an official Python runtime as a parent image
-FROM python:3.11-slim
+# One image, two commands: the web service (default) and the agent worker.
+#   web:    docker run -p 8000:8000 --env-file .env live-agent
+#   worker: docker run --env-file .env live-agent python -m live_agent.worker start
 
-# Set the working directory in the container
+FROM node:22-slim AS web
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci
+COPY web/ ./
+RUN npm run build
+
+FROM python:3.13-slim
+COPY --from=ghcr.io/astral-sh/uv:0.13.3 /uv /bin/uv
 WORKDIR /app
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy PATH="/app/.venv/bin:$PATH"
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev
+COPY live_agent/ live_agent/
+COPY --from=web /web/dist web/dist
 
-# Copy the requirements file into the container at /app
-# This is done first to leverage Docker's layer caching.
-# If requirements.txt doesn't change, this layer won't be rebuilt.
-COPY requirements.txt .
+# Unprivileged user; model weights (VAD, turn detector) baked in so a new worker doesn't download them on start.
+RUN useradd -m -u 10001 app && chown -R app /app
+USER app
+RUN python -m live_agent.worker download-files
 
-# Install any needed packages specified in requirements.txt
-RUN pip install --no-cache-dir -r requirements.txt
-
-# Copy the rest of the application's code into the container at /app
-# This includes main.py, the 'static' directory, and agent directories.
-COPY . .
-
-# Make port 8000 available to the world outside this container
 EXPOSE 8000
-
-# Define the command to run the app using uvicorn
-# We use --host 0.0.0.0 to make it accessible from outside the container.
-# The --reload flag is removed for a production-like environment.
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "live_agent.server:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]

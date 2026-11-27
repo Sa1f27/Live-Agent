@@ -1,39 +1,21 @@
-# Byte-compiled / optimized / DLL files
+# Python
 __pycache__/
 *.py[cod]
-*$py.class
-
-# C extensions
-*.so
-
-# Distribution / packaging
-build/
-dist/
-*.egg-info/
-
-# Environments
-.env
-.venv
-env/
-venv/
-
-# Pytest
+.venv/
 .pytest_cache/
-.coverage
+.ruff_cache/
 
-# mypy
-.mypy_cache/
+# Secrets: only .env.example is committed
+.env
+.env.*
+!.env.example
 
-# VS Code
-.vscode/
+# Web
+web/node_modules/
+web/dist/
 
-# OS-generated files
-# macOS
+# OS and editors
 .DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-# Windows
 Thumbs.db
-ehthumbs.db
+.vscode/
+.idea/

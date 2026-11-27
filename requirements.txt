@@ -1,5 +1,0 @@
-google-adk==1.16.0
-fastapi
-uvicorn
-requests
-python-dotenv

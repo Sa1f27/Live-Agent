@@ -1,16 +1,9 @@
-# Git
 .git
-.gitignore
-
-# Docker
-Dockerfile
-.dockerignore
-
-# Python virtual environment
 .venv
-venv/
-env/
-
-# IDE and OS files
-.vscode/
-__pycache__/
+.env
+.env.*
+web/node_modules
+web/dist
+**/__pycache__
+.pytest_cache
+.ruff_cache

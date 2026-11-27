@@ -1,0 +1,72 @@
+@import "tailwindcss";
+@import "@fontsource-variable/onest";
+
+/* A quiet light room with one live colour: signal pink belongs to the voice and the one action that matters. */
+@theme static {
+  --font-sans: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: #f6f5f8;
+  --color-surface: #ffffff;
+  --color-sunk: #f0eef3;
+  --color-ink: #17131c;
+  --color-muted: #6b6474;
+  --color-faint: #a39cab;
+  --color-line: #e8e4ec;
+  --color-pink: #e4237a;
+  --color-pink-soft: #fde8f1;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+  body {
+    @apply bg-bg font-sans text-ink antialiased;
+    font-feature-settings: "tnum";
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 3px;
+  }
+  ::selection {
+    background: var(--color-pink-soft);
+  }
+}
+
+/* The agent's voice: pink bars that rise with its audio; quieter while it listens or thinks. */
+.voice-bars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  height: 100%;
+}
+.voice-bars > span {
+  width: 14px;
+  min-height: 14px;
+  border-radius: 999px;
+  background: var(--color-line);
+  transition: background-color 200ms ease, height 90ms linear;
+}
+.voice-bars > span[data-lk-highlighted="true"] {
+  background: var(--color-pink);
+}
+.voice-bars[data-lk-va-state="thinking"] > span {
+  background: color-mix(in srgb, var(--color-pink) 35%, var(--color-line));
+}
+
+/* One entrance per new thing on screen: a card arriving, a line of transcript. */
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.arrive {
+  animation: arrive 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .arrive {
+    animation: none;
+  }
+}
