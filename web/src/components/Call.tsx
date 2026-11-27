@@ -40,17 +40,18 @@ function useCountdown(running: boolean) {
 type Line = { id: string; at: number; text: string; you: boolean };
 
 /**
- * A speech-to-speech model can deliver the visitor's transcript well after its own reply, sometimes a turn later.
- * So a spoken line is placed at the moment the visitor started saying it: the n-th transcript line takes the n-th
- * time the visitor started speaking (pauses under 2.5 s count as the same utterance), as heard by LiveKit.
+ * Gemini delivers the visitor's transcript late, often after the reply has started. So a spoken line takes the last
+ * moment the visitor started speaking before its text arrived, never earlier than their previous line. All times are
+ * this browser's clock: when a line first arrived here, and when LiveKit first heard the visitor.
  */
 function placeSpokenLines(lines: Line[], spokeAt: number[]): Line[] {
-  let n = 0;
+  let floor = 0;
   return lines.map((l) => {
-    if (!l.you || l.id.startsWith("typed-")) return l;
-    const at = spokeAt[n];
-    n += 1;
-    return at !== undefined && at < l.at ? { ...l, at } : l;
+    if (!l.you) return l;
+    const start = spokeAt.filter((s) => s >= floor && s <= l.at).at(-1);
+    if (start === undefined) return l;
+    floor = start;
+    return { ...l, at: start };
   });
 }
 
@@ -70,11 +71,25 @@ export function Call() {
   const [spokeAt, setSpokeAt] = useState<number[]>([]);
   const lastSpeechEnd = useRef(0);
   const speaking = useRef(false);
+  const agentSpoke = useRef(false);
+  // When each transcript line first arrived in this browser.
+  const [arrived, setArrived] = useState<Record<string, number>>({});
+
+  useEffect(() => {
+    const fresh = transcriptions.filter((t) => !(t.streamInfo.id in arrived));
+    if (fresh.length) setArrived((prev) => ({ ...prev, ...Object.fromEntries(fresh.map((t) => [t.streamInfo.id, Date.now()])) }));
+  }, [transcriptions, arrived]);
+
+  useEffect(() => {
+    if (state === "speaking") agentSpoke.current = true;
+  }, [state]);
 
   useEffect(() => {
     const onSpeakers = (speakers: Participant[]) => {
       const now = speakers.some((p) => p.identity === room.localParticipant.identity);
-      if (now && !speaking.current && Date.now() - lastSpeechEnd.current > 2500) {
+      // A pause under 2.5 s continues the same utterance, unless the agent has spoken since: then it is a new turn.
+      if (now && !speaking.current && (Date.now() - lastSpeechEnd.current > 2500 || agentSpoke.current)) {
+        agentSpoke.current = false;
         setSpokeAt((prev) => [...prev, Date.now()]);
       }
       if (!now && speaking.current) lastSpeechEnd.current = Date.now();
@@ -111,7 +126,7 @@ export function Call() {
         transcriptions
         .map((t) => ({
           id: t.streamInfo.id,
-          at: t.streamInfo.timestamp,
+          at: arrived[t.streamInfo.id] ?? Date.now(),
           text: t.text,
           you: t.participantInfo.identity === room.localParticipant.identity,
         }))
@@ -121,7 +136,7 @@ export function Call() {
       )
         .concat(typed)
         .sort((a, b) => a.at - b.at),
-    [transcriptions, typed, spokeAt, room],
+    [transcriptions, arrived, typed, spokeAt, room],
   );
 
   // Block body: scrollIntoView returns a Promise in current browsers, and an effect may only return a cleanup.
