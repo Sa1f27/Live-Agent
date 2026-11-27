@@ -115,7 +115,7 @@ export function Call() {
           text: t.text,
           you: t.participantInfo.identity === room.localParticipant.identity,
         }))
-        .filter((l) => l.text.trim())
+        .filter((l) => /[\p{L}\p{N}]/u.test(l.text)) // drop empty or punctuation-only segments
           .sort((a, b) => a.at - b.at),
         spokeAt,
       )
