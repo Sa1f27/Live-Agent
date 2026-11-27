@@ -10,6 +10,7 @@ cascade:  speech-to-text, an LLM and text-to-speech. Each stage is swappable and
 
 from typing import Any
 
+from google.genai import types
 from livekit.agents import inference
 from livekit.plugins import google, openai, silero
 
@@ -23,7 +24,9 @@ def session_options(cfg: Settings, vad: silero.VAD) -> dict[str, Any]:
             "llm": google.realtime.RealtimeModel(
                 model=cfg.realtime_model,
                 voice=cfg.realtime_voice,
-                language="en-US",  # without it, a short "Hi" can come back transcribed in another language
+                language="en-US",
+                # The visitor's transcript too: without it a short "Hi" can come back in another language.
+                input_audio_transcription=types.AudioTranscriptionConfig(language_codes=["en-US"]),
                 api_key=cfg.google_api_key.get_secret_value() if cfg.google_api_key else None,
                 temperature=0.6,
                 # The Live API is served on v1beta; the SDK's default (v1) answers the WebSocket upgrade with 404.

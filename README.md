@@ -1,6 +1,6 @@
 # Live Agent
 
-Talk to my voice agent in the browser. It answers as me, about my work and projects, opens the project it is
+Talk to my voice agent in the browser: [huzaifah-dev.vercel.app/voice](https://huzaifah-dev.vercel.app/voice). It answers as me, about my work and projects, opens the project it is
 talking about next to the conversation, and times every reply from the end of your sentence to its first sound.
 
 ![A real conversation: the agent speaking, the project it opened on screen, its reply time and the transcript](docs/images/call.png)
@@ -28,7 +28,7 @@ project cards and the reply times are what the agent produced.
 ## How it works
 
 ```
-browser (React, LiveKit components)
+browser (my portfolio's Voice page, or web/ here for development)
   -> POST /api/session      FastAPI: a 10-minute token for a fresh room, with the agent dispatched into it
   -> LiveKit room (WebRTC)  <-  agent worker (LiveKit Agents 1.9) joins and talks
                                  engine: Gemini Live, or STT + LLM + TTS
