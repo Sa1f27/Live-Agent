@@ -1,11 +1,12 @@
 export type LatencyEvent = {
-  kind: "end_of_turn" | "llm_first_token" | "tts_first_audio" | "model_first_audio";
+  kind: "first_audio" | "end_of_turn" | "llm_first_token" | "tts_first_audio" | "model_first_audio";
   ms: number;
 };
 
 type Turn = Partial<Record<LatencyEvent["kind"], number>>;
 
 const LABEL: Record<LatencyEvent["kind"], string> = {
+  first_audio: "End of your sentence to first sound",
   end_of_turn: "End of your turn detected",
   model_first_audio: "Model's first audio",
   llm_first_token: "LLM first token",
@@ -25,6 +26,7 @@ function toTurns(events: LatencyEvent[]): Turn[] {
 
 /** End of the visitor's sentence to the agent's first sound, as far as the stages measured. */
 function total(t: Turn): number | null {
+  if (t.first_audio !== undefined) return t.first_audio; // measured end to end by the agent
   const voice = t.model_first_audio ?? (t.llm_first_token !== undefined ? t.llm_first_token + (t.tts_first_audio ?? 0) : undefined);
   if (voice === undefined) return null;
   return (t.end_of_turn ?? 0) + voice;

@@ -1,61 +1,95 @@
-# 🎙️ Live Agent: Real-time Speech-to-Speech AI 
-### This is a Live Agent for me (Huzaifah), a fully autonomous, conversational AI agent. It operates on a real-time speech-to-speech model, allowing it to listen, think, and respond vocally in a continuous, natural conversation flow.
+# Live Agent
 
-The agent is built to be "persona-driven," meaning it can adopt a specific character, knowledge base, or role. The primary demonstration is a seamless, one-on-one interview conducted entirely by the AI, showcasing its ability to handle dynamic, unscripted conversation without any human intervention.
+Talk to my voice agent in the browser. It answers as me, about my work and projects, opens the project it is
+talking about next to the conversation, and times every reply from the end of your sentence to its first sound.
 
+![A real conversation: the agent speaking, the project it opened on screen, its reply time and the transcript](docs/images/call.png)
 
-<img width="1859" height="846" alt="image" src="https://github.com/user-attachments/assets/1dbce6bb-4c19-46e9-a398-c258dd230503" />
+| The rest of the answer | Before a call |
+| --- | --- |
+| ![The transcript of a spoken conversation, each question above its answer](docs/images/conversation.png) | ![The landing page with one button to start talking](docs/images/landing.png) |
 
+The screenshots are from a real spoken conversation on Gemini Live: the questions were spoken, the answers, the
+project cards and the reply times are what the agent produced.
 
-## Features
+## What it does
 
-- **Real-time Audio Streaming**: Bidirectional audio streaming for natural conversation.
-- **Persona-based Responses**: The agent adopts the persona of "Mohammed Huzaifah," an AI/ML Engineer, using a biography from `BIO.txt`.
-- **Transcript Display**: Real-time transcripts of both user and agent speech are displayed in the UI.
-- **Web-based UI**: A simple and clean web interface for interacting with the agent.
+- **Holds a voice conversation in the browser.** LiveKit Agents over WebRTC: echo cancellation, jitter buffering
+  and packet-loss handling come with the transport. Mute, end, or type instead of speaking.
+- **Shows what it is talking about.** When a project comes up, the agent calls `open_project`, which returns the
+  project's facts and, over LiveKit RPC, opens its card in the browser while the agent talks about it.
+- **Measures itself.** Every reply is timed from the end of the visitor's sentence to the agent's first sound, and
+  the browser shows the latest reply, the median and the trend.
+- **Says only what is true.** Facts live in one fact sheet (`live_agent/knowledge.py`) and reach the model through
+  the instructions and the tool, not a pasted biography. Salary, visas and future plans go to email.
+- **Hands off to email.** A recruiter can leave their name and email out loud; the agent reads the email back
+  before `leave_contact` saves it. After the call the server emails me a short summary. No key is in the browser.
 
-## Setup
+## How it works
 
-1.  **Install dependencies:**
+```
+browser (React, LiveKit components)
+  -> POST /api/session      FastAPI: a 10-minute token for a fresh room, with the agent dispatched into it
+  -> LiveKit room (WebRTC)  <-  agent worker (LiveKit Agents 1.9) joins and talks
+                                 engine: Gemini Live, or STT + LLM + TTS
+     <- RPC show_project    the project card the agent opened
+     <- data "latency"      reply time per turn
+```
 
-    ```bash
-    pip install -r requirements.txt
-    ```
+**Two engines, one setting** (`ENGINE`):
 
-2.  **Configure API key:**
-    Create a `.env` file in the project root with your Google AI API key:
+| Engine | What runs | Why |
+| --- | --- | --- |
+| `realtime` (default) | Gemini Live hears and speaks in one model | Lowest latency, natural prosody, its own turn detection |
+| `cascade` | Speech-to-text, an LLM (DeepSeek by default) and text-to-speech | Every stage swappable and measurable; LiveKit's semantic turn detector, adaptive interruption that resumes after a false one, and preemptive generation |
+| `text` | The LLM alone, over typed messages | No voice keys needed: for development and for checking answers |
 
-    ```
-    GOOGLE_API_KEY=your_google_ai_api_key_here
-    ```
+A conversation is capped at five minutes and the token service allows six conversations per visitor an hour, so a
+free plan's agent minutes last.
 
-    Get your API key from: [https://makersuite.google.com/app/apikey](https://makersuite.google.com/app/apikey)
+## Tests
 
-3.  **Run the application:**
+```
+uv run pytest
+```
 
-    ```bash
-    python -m uvicorn main:app --reload --host 0.0.0.0 --port 8000
-    ```
+- `tests/test_agent.py` runs the agent in text mode with LiveKit's test framework and an LLM judge: it opens the
+  right project, quotes results exactly, doesn't invent numbers, keeps salary and plans for email, never pitches my
+  employer's product, confirms an email before saving it, says yes to relocation and stays on topic. Needs
+  `LLM_API_KEY`; skipped without it.
+- `tests/test_service.py`: the room token (one room, the agent dispatched, ten minutes), the rate limit and the
+  latency events.
 
-4.  **Open in browser:**
-    Navigate to `http://localhost:8000`
+CI runs both, lints, builds the web app and the Docker image, and scans the full history for secrets with gitleaks.
 
-## Usage
+## Run it
 
-1.  Click the **"Talk to Me"** button to begin the conversation.
-2.  Speak into your microphone. The agent will listen and respond in real-time.
-3.  The conversation will be displayed in the UI, with clear labels for your speech and the agent's responses.
-4.  Click the **"Stop Mic"** button to end the session.
+Needs Python 3.12+, [uv](https://docs.astral.sh/uv/), Node 22 and Docker.
 
-## Message Types
+```bash
+cp .env.example .env            # add GOOGLE_API_KEY (Gemini Live); never commit .env
+uv sync
+cd web && npm ci && cd ..
 
-- **You**: Transcript of your speech.
-- **Huzaifah**: Transcript of the agent's speech.
+docker run --rm -p 7880:7880 -p 7881:7881 -p 7882:7882/udp livekit/livekit-server --dev   # local LiveKit
+uv run python -m live_agent.worker dev                                                     # the agent
+uv run uvicorn live_agent.server:app --port 8020                                           # tokens
+cd web && npm run dev                                                                       # http://localhost:5173
+```
 
-## Technical Details
+`scripts/smoke_visit.py` joins a room without a browser to check the plumbing; `scripts/stand_in_agent.py` drives
+the web app with a scripted agent when no model key is at hand.
 
-- **Backend**: FastAPI
-- **AI/ML**: Google ADK, Gemini `gemini-2.5-flash-native-audio-preview-09-2025`
-- **Frontend**: HTML, CSS, JavaScript
-- **Real-time Communication**: WebSockets
-- **Audio Processing**: Audio Worklets
+## Project structure
+
+```
+live_agent/
+  knowledge.py   the fact sheet: profile and projects
+  assistant.py   instructions, open_project and leave_contact
+  engines.py     realtime, cascade and text engines
+  worker.py      the LiveKit agent: session, reply timing, time limit, summary
+  server.py      room tokens, rate limit, serves the built app
+  summary.py     the post-call summary email
+web/             React app: call screen, project card, latency panel
+tests/           behaviour and service tests
+```

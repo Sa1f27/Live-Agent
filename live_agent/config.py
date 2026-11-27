@@ -16,8 +16,9 @@ class Settings(BaseSettings):
     livekit_api_secret: SecretStr = SecretStr("secret")
     agent_name: str = "huzaifah"
 
-    # Which engine speaks: one speech-to-speech model, or speech-to-text, an LLM and text-to-speech.
-    engine: Literal["realtime", "cascade"] = "realtime"
+    # Which engine answers: one speech-to-speech model; speech-to-text, an LLM and text-to-speech; or the LLM alone
+    # over typed text (no voice keys needed, for development and for checking answers in the browser).
+    engine: Literal["realtime", "cascade", "text"] = "realtime"
 
     # Realtime engine: Gemini Live.
     google_api_key: SecretStr | None = None

@@ -2,6 +2,7 @@
 
 realtime: Gemini Live hears and speaks in one model. Lowest latency, most natural prosody, and the model runs its own
           turn detection. Less control: one vendor, one voice family, no transcript to edit before it is spoken.
+text:     the same agent, tools and cards with the LLM alone, over typed messages. No voice.
 cascade:  speech-to-text, an LLM and text-to-speech. Each stage is swappable and measurable, and LiveKit's semantic
           turn detector decides when the visitor has finished (it reads what was said, not only the silence).
           Costs an extra hop per stage, so it leans on preemptive generation to start the reply early.
@@ -22,22 +23,29 @@ def session_options(cfg: Settings, vad: silero.VAD) -> dict[str, Any]:
             "llm": google.realtime.RealtimeModel(
                 model=cfg.realtime_model,
                 voice=cfg.realtime_voice,
+                language="en-US",  # without it, a short "Hi" can come back transcribed in another language
                 api_key=cfg.google_api_key.get_secret_value() if cfg.google_api_key else None,
                 temperature=0.6,
+                # The Live API is served on v1beta; the SDK's default (v1) answers the WebSocket upgrade with 404.
+                api_version="v1beta",
             ),
             "vad": vad,
         }
+
+    llm = openai.LLM(
+        model=cfg.llm_model,
+        base_url=cfg.llm_base_url,
+        api_key=cfg.llm_api_key.get_secret_value() if cfg.llm_api_key else None,
+        temperature=0.5,
+    )
+    if cfg.engine == "text":
+        return {"llm": llm}
 
     from livekit.plugins.turn_detector.multilingual import MultilingualModel
 
     return {
         "stt": inference.STT(model=cfg.cascade_stt, language="en"),
-        "llm": openai.LLM(
-            model=cfg.llm_model,
-            base_url=cfg.llm_base_url,
-            api_key=cfg.llm_api_key.get_secret_value() if cfg.llm_api_key else None,
-            temperature=0.5,
-        ),
+        "llm": llm,
         "tts": inference.TTS(model=cfg.cascade_tts),
         "vad": vad,
         "turn_handling": {

@@ -8,7 +8,18 @@ import json
 import logging
 import time
 
-from livekit.agents import AgentServer, AgentSession, JobContext, JobProcess, MetricsCollectedEvent, cli, metrics
+from dotenv import load_dotenv
+from livekit.agents import (
+    AgentServer,
+    AgentSession,
+    AgentStateChangedEvent,
+    JobContext,
+    JobProcess,
+    MetricsCollectedEvent,
+    UserStateChangedEvent,
+    cli,
+    metrics,
+)
 from livekit.plugins import silero
 
 from .assistant import Huzaifah, Visit, background
@@ -17,6 +28,10 @@ from .engines import session_options
 from .summary import send
 
 log = logging.getLogger("live-agent")
+
+# The framework reads LIVEKIT_URL, LIVEKIT_API_KEY and LIVEKIT_API_SECRET from the environment, not from Settings, so a
+# .env file has to reach os.environ before the server starts. Real environment variables still win.
+load_dotenv()
 
 server = AgentServer()
 
@@ -55,6 +70,25 @@ async def entrypoint(ctx: JobContext) -> None:
         usage.collect(ev.metrics)
         event = latency_event(ev.metrics)
         if event:
+            background(ctx.room.local_participant.publish_data(json.dumps(event), reliable=True, topic="latency"))
+
+    # The number visitors feel: from the end of their sentence to the agent's first sound. Measured here for every
+    # engine, because a speech-to-speech model doesn't report end-of-turn or first-token timings of its own.
+    user_finished: list[float | None] = [None]
+
+    @session.on("user_state_changed")
+    def _on_user(ev: UserStateChangedEvent) -> None:
+        if ev.old_state == "speaking" and ev.new_state == "listening":
+            user_finished[0] = ev.speech_timestamp or ev.created_at
+
+    @session.on("agent_state_changed")
+    def _on_agent(ev: AgentStateChangedEvent) -> None:
+        if ev.new_state != "speaking" or user_finished[0] is None:
+            return
+        ms = round((ev.created_at - user_finished[0]) * 1000)
+        user_finished[0] = None
+        if 0 < ms < 15000:
+            event = {"kind": "first_audio", "ms": ms}
             background(ctx.room.local_participant.publish_data(json.dumps(event), reliable=True, topic="latency"))
 
     async def _after() -> None:

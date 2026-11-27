@@ -6,8 +6,8 @@ import {
   useTranscriptions,
   useVoiceAssistant,
 } from "@livekit/components-react";
-import { Track, type RpcInvocationData } from "livekit-client";
-import { Mic, MicOff, PhoneOff } from "lucide-react";
+import { RoomEvent, Track, type Participant, type RpcInvocationData } from "livekit-client";
+import { ArrowUp, Mic, MicOff, PhoneOff } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Header } from "./Header";
 import { Latency, type LatencyEvent } from "./Latency";
@@ -37,6 +37,23 @@ function useCountdown(running: boolean) {
   return `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
 }
 
+type Line = { id: string; at: number; text: string; you: boolean };
+
+/**
+ * A speech-to-speech model can deliver the visitor's transcript well after its own reply, sometimes a turn later.
+ * So a spoken line is placed at the moment the visitor started saying it: the n-th transcript line takes the n-th
+ * time the visitor started speaking (pauses under 2.5 s count as the same utterance), as heard by LiveKit.
+ */
+function placeSpokenLines(lines: Line[], spokeAt: number[]): Line[] {
+  let n = 0;
+  return lines.map((l) => {
+    if (!l.you || l.id.startsWith("typed-")) return l;
+    const at = spokeAt[n];
+    n += 1;
+    return at !== undefined && at < l.at ? { ...l, at } : l;
+  });
+}
+
 export function Call() {
   const room = useRoomContext();
   const { state, audioTrack, agent } = useVoiceAssistant();
@@ -44,8 +61,30 @@ export function Call() {
   const transcriptions = useTranscriptions();
   const [cards, setCards] = useState<Card[]>([]);
   const [latency, setLatency] = useState<LatencyEvent[]>([]);
+  // Typed messages: for a noisy room or no microphone. They go to the agent on LiveKit's chat topic.
+  const [typed, setTyped] = useState<{ id: string; at: number; text: string; you: true }[]>([]);
+  const [draft, setDraft] = useState("");
   const remaining = useCountdown(Boolean(agent));
   const bottom = useRef<HTMLDivElement>(null);
+  // When the visitor started each utterance, from LiveKit's own speaking detection on their microphone.
+  const [spokeAt, setSpokeAt] = useState<number[]>([]);
+  const lastSpeechEnd = useRef(0);
+  const speaking = useRef(false);
+
+  useEffect(() => {
+    const onSpeakers = (speakers: Participant[]) => {
+      const now = speakers.some((p) => p.identity === room.localParticipant.identity);
+      if (now && !speaking.current && Date.now() - lastSpeechEnd.current > 2500) {
+        setSpokeAt((prev) => [...prev, Date.now()]);
+      }
+      if (!now && speaking.current) lastSpeechEnd.current = Date.now();
+      speaking.current = now;
+    };
+    room.on(RoomEvent.ActiveSpeakersChanged, onSpeakers);
+    return () => {
+      room.off(RoomEvent.ActiveSpeakersChanged, onSpeakers);
+    };
+  }, [room]);
 
   // The agent opens a project with an RPC; the newest card leads, earlier ones stay as a short trail.
   useEffect(() => {
@@ -68,7 +107,8 @@ export function Call() {
 
   const lines = useMemo(
     () =>
-      transcriptions
+      placeSpokenLines(
+        transcriptions
         .map((t) => ({
           id: t.streamInfo.id,
           at: t.streamInfo.timestamp,
@@ -76,14 +116,27 @@ export function Call() {
           you: t.participantInfo.identity === room.localParticipant.identity,
         }))
         .filter((l) => l.text.trim())
+          .sort((a, b) => a.at - b.at),
+        spokeAt,
+      )
+        .concat(typed)
         .sort((a, b) => a.at - b.at),
-    [transcriptions, room],
+    [transcriptions, typed, spokeAt, room],
   );
 
   // Block body: scrollIntoView returns a Promise in current browsers, and an effect may only return a cleanup.
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: "end", behavior: "smooth" });
   }, [lines.length]);
+
+  const send = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const text = draft.trim();
+    if (!text) return;
+    setDraft("");
+    setTyped((prev) => [...prev, { id: `typed-${Date.now()}`, at: Date.now(), text, you: true }]);
+    await room.localParticipant.sendText(text, { topic: "lk.chat" });
+  };
 
   const [current, ...earlier] = cards;
 
@@ -165,6 +218,23 @@ export function Call() {
               )}
             </ol>
             <div ref={bottom} />
+            <form onSubmit={send} className="mt-5 flex items-center gap-2 border-t border-line pt-4">
+              <input
+                value={draft}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder="Or type a question"
+                aria-label="Type a question"
+                className="min-w-0 flex-1 rounded-full border border-line bg-sunk px-4 py-2.5 text-[15px] outline-none placeholder:text-faint focus:border-muted"
+              />
+              <button
+                type="submit"
+                aria-label="Send"
+                disabled={!draft.trim() || !agent}
+                className="grid size-10 shrink-0 place-items-center rounded-full bg-ink text-white transition-opacity disabled:opacity-25"
+              >
+                <ArrowUp className="size-4" />
+              </button>
+            </form>
           </div>
         </section>
       </main>
