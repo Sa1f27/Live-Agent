@@ -6,51 +6,51 @@ const PATHS = [
     name: "Browser",
     tone: "bg-pink text-white",
     steps: [
-      ["You press start", "The page asks for the microphone, then for a token to one new room."],
-      ["WebRTC", "Your voice goes straight to LiveKit, encrypted, with echo cancellation from the browser."],
-      ["The agent joins", "LiveKit sends the agent into the room with your prompt, and it greets you."],
+      ["You press start", "The page gets a token for one new room."],
+      ["WebRTC", "Encrypted audio goes straight to LiveKit."],
+      ["The agent joins", "It enters the room with your prompt and greets you."],
     ],
   },
   {
     name: "Phone",
     tone: "bg-stage text-pale",
     steps: [
-      ["You enter a number", "It is checked first: a real, ordinary number, and the call limits."],
-      ["SIP", "The agent joins the room and gets ready. Then a SIP trunk makes your phone ring."],
-      ["You pick up", "The agent hears who answered and speaks once you have said hello."],
+      ["You enter a number", "The number and the call limits are checked."],
+      ["SIP", "The agent joins first, then the phone rings."],
+      ["Someone picks up", "The agent detects who answered."],
     ],
   },
 ] as const;
 
 const ANSWERS = [
-  ["A person", "Says who it is and why it is calling, then talks."],
-  ["A voicemail", "Leaves one short message and hangs up."],
-  ["A call screener", "Says who is calling and waits for the person."],
-  ["A phone menu", "Hangs up."],
-  ["\"This number is switched off\"", "Hangs up."],
+  ["A person", "Introduces itself and talks."],
+  ["A voicemail", "Leaves a short message."],
+  ["A call screener", "Says who is calling and waits."],
+  ["A phone menu (IVR)", "Hangs up."],
+  ["An unavailable number", "Hangs up."],
   ["Nobody speaks", "Says hello after a few seconds."],
-  ["Busy, declined, no answer", "It never calls back by itself."],
+  ["Busy, declined, no answer", "Shows the reason."],
 ] as const;
 
 // One reply from a real test call, in ms: the line `person` prints in scripts/check_calls.py.
 const TOTAL = 1195;
 const REPLY = [
-  ["Knows you have finished", 578, "A turn detector listens to how the sentence was said, not only to the silence after it."],
-  ["The model's first word", 426, "It starts before the turn is confirmed, so part of this time is already over."],
-  ["The voice's first sound", 238, "The first sentence is spoken while the rest is still being written."],
+  ["Knows you have finished", 578, "A turn detector, not only silence."],
+  ["The model's first word", 426, "Starts before the turn is confirmed."],
+  ["The voice's first sound", 238, "Speaks while the rest is written."],
 ] as const;
 
 const LIMITS = [
-  ["Who can be called", "Ordinary mobile and landline numbers. Premium numbers and invalid ones are refused."],
-  ["How often", "Limits for each visitor, each number and each day, and only two calls at a time."],
-  ["Stop calling me", "Say it on the phone and the number is never called again. Only a keyed hash of it is kept."],
-  ["Private details", "Prompts, phone numbers, SIP passwords and keys travel encrypted, for two minutes and one room."],
+  ["Who can be called", "Mobile and landline numbers. No premium numbers."],
+  ["How often", "Limits per visitor and day, two calls at a time."],
+  ["Stop calling me", "Ask on the phone, and the number is blocked. Only a hash is kept."],
+  ["Private details", "Prompts, numbers and keys travel encrypted."],
 ] as const;
 
 const HOSTS = [
-  ["Website and API", "Vercel", "Static pages and one small Python function that checks requests and hands out tokens."],
-  ["Voice agent", "LiveKit Cloud", "A long-running Python worker. A call lasts minutes, longer than a web function should live."],
-  ["Limits", "Redis", "Counters and the do-not-call list, shared by every copy of the API."],
+  ["Website and API", "Vercel", "Static pages and one Python function."],
+  ["Voice agent", "LiveKit Cloud", "A long-running Python worker."],
+  ["Limits", "Redis", "Counters and the do-not-call list."],
 ] as const;
 
 const h2 = "display max-w-[16ch] text-[clamp(2rem,4vw,4rem)]";
@@ -62,8 +62,8 @@ export function How() {
       <main>
         <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-5 pt-6 pb-12 wide:pt-12 wide:pb-16">
           <h1 className="display max-w-[14ch] text-[clamp(2.75rem,6.4vw,6.5rem)]">How a call reaches the agent</h1>
-          <p className="max-w-[27rem] text-[1.125rem] leading-relaxed text-muted">
-            One agent, two ways in. Both end in the same LiveKit room, so the agent is written once.
+          <p className="max-w-[32rem] text-[1.125rem] leading-relaxed text-muted">
+            Browser and phone calls end in the same LiveKit room.
           </p>
         </div>
 
@@ -86,8 +86,7 @@ export function How() {
         <section className="gutter py-20 wide:py-28">
           <h2 className={h2}>One reply takes {(TOTAL / 1000).toFixed(1)} seconds</h2>
           <p className="mt-5 max-w-[38rem] text-[1.0625rem] leading-relaxed text-muted">
-            Measured on a test phone call, from the end of the question to the first sound of the answer. The steps
-            overlap, so together they add up to more.
+            Measured on a test phone call. The steps overlap.
           </p>
           <dl className="mt-10 grid gap-7">
             {REPLY.map(([name, ms, why]) => (
@@ -118,7 +117,7 @@ export function How() {
         </section>
 
         <section className="gutter py-20 wide:py-24">
-          <h2 className={h2}>A box that calls any number needs rules</h2>
+          <h2 className={h2}>Call limits and privacy</h2>
           <dl className="mt-10 grid gap-x-12 gap-y-9 sm:grid-cols-2 wide:grid-cols-4">
             {LIMITS.map(([name, text]) => (
               <div key={name}>

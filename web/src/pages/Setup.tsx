@@ -4,9 +4,9 @@ import { Header } from "../components/Header";
 import { go } from "../router";
 
 const WHY: Record<Missing, string> = {
-  agent: "Before the first call, write a prompt and add an LLM key.",
-  line: "To be called on your phone, add your phone line.",
-  gemini: "One model runs on Gemini Live, so it needs a Gemini key. With any other key, choose three models.",
+  agent: "Add a prompt and an LLM key to start a call.",
+  line: "Add a phone line to call a phone.",
+  gemini: "Gemini Live needs a Gemini key. Other keys work with three models.",
 };
 
 const EXAMPLE = `You are the front desk of Spoke, a small bicycle repair shop. You help people who call with a question about a repair.
@@ -19,9 +19,9 @@ What you know:
 Greet them, ask what is wrong with the bike, and suggest a day to bring it in. If you don't know something, say that a mechanic will tell them in the shop.`;
 
 const CARRIERS = [
-  ["Twilio", "Elastic SIP Trunking, Termination: the address ends in pstn.twilio.com. The username and password come from a credential list, not from your API keys."],
-  ["Telnyx", "A SIP connection with credentials. The address is sip.telnyx.com."],
-  ["Plivo", "Zentrunk, an outbound trunk: the address ends in zt.plivo.com."],
+  ["Twilio", "Elastic SIP Trunking, Termination. Username and password from its credential list."],
+  ["Telnyx", "SIP connection with credentials. Address: sip.telnyx.com."],
+  ["Plivo", "Zentrunk, outbound trunk. The address ends in zt.plivo.com."],
 ] as const;
 
 function Field({ label, hint, id, ...rest }: { label: string; hint?: ReactNode; id: string } & ComponentProps<"input">) {
@@ -83,20 +83,20 @@ export function Setup({ options }: { options: Options | null }) {
         <div>
           <h1 className="display text-[clamp(2.75rem,5.4vw,5.5rem)]">Set up your agent</h1>
           <p className="mt-6 max-w-[32rem] text-[1.125rem] leading-relaxed text-muted">
-            Your prompt decides who it is. Your LLM key lets it think, and your phone line lets it call you.
+            Prompt, AI model and phone line.
           </p>
           {why && WHY[why] && <p className="mt-6 max-w-[32rem] rounded-lg bg-ink px-4 py-3 text-[1rem] leading-relaxed text-white">{WHY[why]}</p>}
         </div>
 
         {options && !options.ownSetup ? (
-          <p className="text-[1.125rem] leading-relaxed">This site doesn't accept visitors' own details yet. Run your own copy from the code on GitHub.</p>
+          <p className="text-[1.125rem] leading-relaxed">Setup isn't available on this site.</p>
         ) : (
           <form onSubmit={(e) => void save(e)} autoComplete="off" className="grid content-start gap-12 wide:row-span-2">
             <fieldset>
               <legend className="text-[1.5rem] font-semibold tracking-tight">Prompt</legend>
               <div className="mt-4 mb-1.5 flex items-baseline justify-between gap-4">
                 <label htmlFor="prompt" className="text-[0.9375rem] font-medium">
-                  Who is the agent, and what should it do?
+                  Instructions for the agent
                 </label>
                 {!prompt && (
                   <button type="button" onClick={() => setOwn({ ...own, prompt: EXAMPLE })} className="text-link shrink-0 text-[0.9375rem]">
@@ -115,7 +115,7 @@ export function Setup({ options }: { options: Options | null }) {
                 className="field h-64 resize-y py-3 leading-relaxed"
               />
               <p id="prompt-hint" className="mt-1.5 text-[0.875rem] text-muted">
-                On the phone it always opens by saying that it is an AI, whatever the prompt says.
+                On the phone, the agent always says that it is an AI.
               </p>
             </fieldset>
 
@@ -134,7 +134,7 @@ export function Setup({ options }: { options: Options | null }) {
                     ))}
                   </select>
                 </div>
-                <Field id="model" label="Model" required hint="A quick one suits a call best." value={model.name || provider?.model || ""} onChange={(e) => setOwn({ ...own, model: { ...model, name: e.target.value.trim() } })} />
+                <Field id="model" label="Model" required value={model.name || provider?.model || ""} onChange={(e) => setOwn({ ...own, model: { ...model, name: e.target.value.trim() } })} />
               </div>
               <Field
                 id="key"
@@ -157,9 +157,9 @@ export function Setup({ options }: { options: Options | null }) {
 
             <fieldset className="grid gap-5">
               <legend className="text-[1.5rem] font-semibold tracking-tight">Phone line</legend>
-              <p className="mb-1 text-[1rem] text-muted">Only for calls to your phone. In the browser the agent works without it.</p>
+              <p className="mb-1 text-[1rem] text-muted">Only needed for phone calls.</p>
               <Field id="host" label="SIP address" placeholder="example.pstn.twilio.com" required={needsLine} {...lineField("host")} />
-              <Field id="caller" label="Your number at the carrier" hint="The number the call comes from." type="tel" placeholder="+49 30 901820" required={needsLine} {...lineField("caller_id")} />
+              <Field id="caller" label="Caller number" type="tel" placeholder="+49 30 901820" required={needsLine} {...lineField("caller_id")} />
               <div className="grid gap-5 sm:grid-cols-2">
                 <Field id="sip-user" label="Username" {...lineField("username")} />
                 <Field id="sip-password" label="Password" type="password" autoComplete="new-password" {...lineField("password")} />
@@ -174,7 +174,7 @@ export function Setup({ options }: { options: Options | null }) {
               )}
               <div className="flex flex-wrap items-center gap-x-7 gap-y-3">
                 <button disabled={busy || !options} className="action bg-pink text-white">
-                  {busy ? "Checking the key" : "Save and choose a call"}
+                  {busy ? "Checking the key" : "Save"}
                 </button>
                 {(hasAgent(saved) || hasLine(saved)) && (
                   <button type="button" onClick={clear} className="text-link py-2">
@@ -187,7 +187,7 @@ export function Setup({ options }: { options: Options | null }) {
         )}
 
         <div className="wide:col-start-1">
-          <h2 className="text-[1.25rem] font-semibold tracking-tight">Where to find the phone line details</h2>
+          <h2 className="text-[1.25rem] font-semibold tracking-tight">Phone line details</h2>
           <dl className="mt-4 grid max-w-[34rem] gap-4 text-[1rem] leading-relaxed">
             {CARRIERS.map(([carrier, text]) => (
               <div key={carrier} className="grid gap-x-5 border-t border-line pt-3 sm:grid-cols-[5rem_1fr]">
@@ -196,15 +196,13 @@ export function Setup({ options }: { options: Options | null }) {
               </div>
             ))}
           </dl>
-          <h2 className="mt-12 text-[1.25rem] font-semibold tracking-tight">What happens to your details</h2>
+          <h2 className="mt-12 text-[1.25rem] font-semibold tracking-tight">Privacy</h2>
           <p className="mt-3 max-w-[34rem] text-[1rem] leading-relaxed text-muted">
-            They stay in this browser tab until you close it. Each call sends them encrypted to the agent, which uses them once. This site
-            doesn't save them, and keeps no copy of what was said. Use a key and a password you can replace.
+            Your details stay in this browser tab and travel encrypted to the agent for each call. Nothing is saved or recorded.
           </p>
-          <h2 className="mt-12 text-[1.25rem] font-semibold tracking-tight">Who pays</h2>
+          <h2 className="mt-12 text-[1.25rem] font-semibold tracking-tight">Cost</h2>
           <p className="mt-3 max-w-[34rem] text-[1rem] leading-relaxed text-muted">
-            Your LLM provider and your carrier bill you as usual. Speech recognition and the voice are on this site, so a call ends after{" "}
-            {Math.round((options?.seconds ?? 300) / 60)} minutes.
+            You pay your LLM provider and carrier. Calls end after {Math.round((options?.seconds ?? 300) / 60)} minutes.
           </p>
         </div>
       </main>

@@ -9,6 +9,7 @@ import pytest
 from aiohttp import web
 from aiohttp.test_utils import TestServer
 from fastapi.testclient import TestClient
+from livekit import rtc
 from livekit.agents import metrics
 from pydantic import SecretStr
 
@@ -19,7 +20,7 @@ from live_agent.job import Job, Line, pack, unpack
 from live_agent.persona import host_persona
 from live_agent.providers import PROVIDERS, Model, Rejected
 from live_agent.store import MemoryStore
-from live_agent.worker import latency_event
+from live_agent.worker import latency_event, visitor_waits
 
 KEY = SecretStr("a-test-key")
 NUMBER = "+4915123456789"
@@ -281,3 +282,10 @@ async def test_a_key_is_checked_with_its_provider(monkeypatch, status, body, rej
                 await providers.check(model)
         else:
             await providers.check(model)
+
+
+async def test_no_call_is_started_for_a_visitor_who_has_left():
+    page = SimpleNamespace(kind=rtc.ParticipantKind.PARTICIPANT_KIND_STANDARD)
+    agent = SimpleNamespace(kind=rtc.ParticipantKind.PARTICIPANT_KIND_AGENT)
+    assert await visitor_waits(SimpleNamespace(remote_participants={"visitor-1": page}))
+    assert not await visitor_waits(SimpleNamespace(remote_participants={"agent-2": agent}), seconds=0.2)

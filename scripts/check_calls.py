@@ -5,6 +5,7 @@
 
 Each case is a number the test phone knows (tests/phone/phone.py). What the phone heard is saved as a recording in
 tests/phone/recordings. `cancel` hangs up from the page while the phone is still ringing;
+`left` closes the page before the agent is there, so the phone must stay silent;
 `no-carrier` dials a SIP address where nothing listens.
 """
 
@@ -32,6 +33,7 @@ CASES = {
     "screened-person": "10",
     "cancel": "05",
     "no-carrier": "01",
+    "left": "05",
 }
 LINE = {"host": "phone.test", "caller_id": "+4930901820"}
 
@@ -70,6 +72,9 @@ async def check(case: str, client: TestClient, index: int, limit: float) -> None
         if text and (reader.info.attributes or {}).get("lk.transcription_final") != "false":
             show(f"{'phone' if who == 'caller' else 'agent'}: {text}")
 
+    if case == "left":
+        show("the page never joins: the phone must not ring")
+        return
     tasks: set[asyncio.Task] = set()
     room.register_text_stream_handler("lk.transcription", lambda r, who: tasks.add(asyncio.create_task(read(r, who))))
     await room.connect(session["serverUrl"], session["token"])

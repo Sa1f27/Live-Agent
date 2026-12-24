@@ -70,6 +70,17 @@ def latency_event(m: metrics.AgentMetrics) -> dict[str, float | str] | None:
     return None
 
 
+async def visitor_waits(room: rtc.Room, seconds: float = 6.0) -> bool:
+    """Whether the page is still in the room. A sleeping agent can take longer to start than the visitor stays, and
+    a phone that rings after they have left would be a surprise. A page that is just connecting gets a moment."""
+    until = time.monotonic() + seconds
+    while time.monotonic() < until:
+        if any(p.kind == rtc.ParticipantKind.PARTICIPANT_KIND_STANDARD for p in room.remote_participants.values()):
+            return True
+        await asyncio.sleep(0.1)
+    return False
+
+
 @server.rtc_session(agent_name=settings().agent_name)
 async def entrypoint(ctx: JobContext) -> None:
     cfg = settings()
@@ -78,10 +89,14 @@ async def entrypoint(ctx: JobContext) -> None:
         log.warning("job refused: its details were changed, too old or meant for another room")
         await ctx.delete_room()
         return
+    await ctx.connect()
+    if not await visitor_waits(ctx.room):
+        log.info("nobody is waiting any more: %s not started", job.channel)
+        await ctx.delete_room()
+        return
     if job.channel == "web":
         await converse(ctx, cfg, job)
         return
-    await ctx.connect()
     try:
         await converse(ctx, cfg, job)
     except Exception:

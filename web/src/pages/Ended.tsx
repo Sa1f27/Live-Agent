@@ -8,29 +8,29 @@ function verdict(status: string, channel: Channel): [title: string, text: string
   if (channel === "phone") {
     const own = hasLine(loadOwn());
     const known: Record<string, [string, string]> = {
-      answered: ["The call was picked up", "It ended before anyone spoke long enough for the agent to know who answered."],
-      screener: ["A call screener answered", "The agent said who is calling, but the person didn't take the call."],
-      voicemail: ["A voicemail answered", "The agent recognised the greeting and left a short message."],
-      menu: ["A phone menu answered", "The agent heard an automatic menu instead of a person and hung up."],
-      recording: ["The number isn't available", "A recording answered. The phone may be switched off or out of reach."],
-      busy: ["The line was busy", "Call again when it's free."],
+      answered: ["The call was picked up", "It ended before the agent could tell who answered."],
+      screener: ["A call screener answered", "The person didn't take the call."],
+      voicemail: ["A voicemail answered", "The agent left a short message."],
+      menu: ["A phone menu answered", "The agent hung up."],
+      recording: ["The number isn't available", "The phone may be switched off or out of reach."],
+      busy: ["The line was busy", "Try again later."],
       declined: ["The call was declined", "The person or their carrier rejected it."],
-      "no-answer": ["Nobody picked up", "The phone rang, but nobody answered and no voicemail picked up."],
+      "no-answer": ["Nobody picked up", "The phone rang without an answer."],
       unreachable: ["That number can't be reached", "Check the digits and the country code."],
       failed: [
         "The call didn't connect",
-        own ? "Your carrier didn't accept it. Check the address, username and password of your line." : "Something went wrong on the line. Try again in a minute, or talk in the browser.",
+        own ? "Check the address, username and password of your line." : "Try again in a minute.",
       ],
       dialing: ["The call was cancelled", "It ended before the phone rang."],
       ringing: ["The call was cancelled", "It ended while the phone was ringing."],
     };
     if (known[status]) return known[status];
   }
-  if (status === "no-model") return ["Your LLM stopped answering", "The provider is busy, or the key has no credit left. Try again in a minute, or choose another model in your setup."];
-  if (status === "no-agent") return ["The agent didn't join", "It may be starting up. Try again in a minute."];
+  if (status === "no-model") return ["Your LLM stopped answering", "The provider is busy, or the key has no credit left."];
+  if (status === "no-agent") return ["The agent didn't join", "Try again in a moment."];
   return hasAgent(loadOwn())
-    ? ["Call ended", "This page has the only copy of what was said. Change the prompt and call again to hear the difference."]
-    : ["Thanks for calling", "Add your own prompt to hear the same agent as someone else."];
+    ? ["Call ended", "The transcript is only on this page."]
+    : ["Call ended", "Add your own prompt in the setup."];
 }
 
 const STEPS: Record<string, string> = {

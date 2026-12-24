@@ -6,8 +6,8 @@ import { Header } from "../components/Header";
 import { Link } from "../router";
 
 const ENGINES: { id: Engine; name: string; what: string }[] = [
-  { id: "realtime", name: "One model", what: "Gemini Live hears and speaks. The most natural voice." },
-  { id: "cascade", name: "Three models", what: "Deepgram, an LLM and Cartesia. Every stage is timed." },
+  { id: "realtime", name: "One model", what: "Gemini Live, speech to speech." },
+  { id: "cascade", name: "Three models", what: "Deepgram, your LLM and Cartesia." },
 ];
 
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
@@ -48,12 +48,12 @@ function Browser({ engine, busy, disabled, error, onStart }: { engine: Engine; b
         <h2 id="browser" className="display text-[clamp(2.25rem,4.2vw,4.25rem)]">
           In your browser
         </h2>
-        <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed">Talk through your microphone. Nothing to install.</p>
+        <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed">Talk through your microphone.</p>
       </div>
       <div className="grid content-end gap-5 lg:row-start-3">
         {error && <Notice>{error}</Notice>}
         <fieldset disabled={disabled}>
-          <legend className="text-[0.9375rem] font-medium">Which voice should answer?</legend>
+          <legend className="text-[0.9375rem] font-medium">Voice engine</legend>
           <div className="mt-2.5 grid max-w-[34rem] gap-2.5 sm:grid-cols-2">
             {ENGINES.map((e) => (
               <label
@@ -107,7 +107,7 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
           On your phone
         </h2>
         <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed text-dim">
-          Enter a number and the phone rings. The page shows who picked up: a person, a voicemail, a call screener or a phone menu. If nobody did, it says why.
+          Detects voicemail, IVR and call screeners.
         </p>
       </div>
       {/* Without a setup the button leads to it first, so the form must not insist on a number yet. */}
@@ -138,15 +138,15 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
                 </Link>
               </>
             ) : options?.sharedLine ? (
-              <>With the country code. Works in: {places}.</>
+              <>Works in {places}.</>
             ) : (
-              <>With the country code. The call goes through your own Twilio, Telnyx or other SIP line.</>
+              <>Calls go through your own SIP line.</>
             )}
           </p>
         </div>
         <label className="flex items-start gap-3 text-[0.9375rem] leading-snug">
           <input type="checkbox" required checked={consent} disabled={disabled} onChange={(e) => setConsent(e.target.checked)} className="mt-px size-5 shrink-0 accent-voice" />
-          This is my number, or its owner agreed to a call from an AI voice agent.
+          The owner of this number agrees to a call from an AI agent.
         </label>
         <button disabled={disabled} className="action w-full bg-pale text-ink sm:w-fit sm:min-w-56">
           <Phone className="size-5" /> {busy ? "Placing the call" : "Call me"}
@@ -179,12 +179,13 @@ export function Start({ options, starting, error, number, onNumber, onBrowser, o
         <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-3 lg:flex-nowrap pt-4 pb-7 lg:pt-6 lg:pb-9">
           <h1 className="display text-[clamp(2.75rem,5vw,5.25rem)]">Call your own voice agent</h1>
           <p className="max-w-[27rem] text-[1.0625rem] lg:shrink-0 leading-relaxed text-muted">
-            {ready ? "It runs on your prompt and your LLM key." : "You write the prompt and bring an LLM key."} Choose where to take the call. I'm
-            Huzaifah, and you can also{" "}
-            <a href="https://huzaifah-dev.vercel.app/voice" className="text-link text-ink">
-              talk to the one that answers as me
-            </a>
-            .
+            {ready ? "Runs on your prompt and your LLM key." : "Your prompt, your LLM key, your phone line."}
+            <span className="block">
+              Built by{" "}
+              <a href="https://huzaifah-dev.vercel.app" className="text-link text-ink">
+                Huzaifah
+              </a>
+            </span>
           </p>
         </div>
         <div className="grid flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(6rem,1fr)_auto]">

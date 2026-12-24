@@ -7,18 +7,21 @@ import { clock, inSeconds, Script, type Outcome } from "./Script";
 import { drawTrace, STEP, type Mark } from "./trace";
 import { useCallStatus, useCards, useLevels, useReplies, useTranscript, type Card, type Channel, type Line, type Reply, type Stage } from "./useCall";
 
-const WAIT_FOR_AGENT = 30_000;
+// On a free LiveKit plan the agent sleeps between calls and takes up to 20 seconds to wake.
+const WAIT_FOR_AGENT = 45_000;
+const SLOW_START = 5_000;
+const WAKING = "Starting the agent. This can take 20 seconds.";
 
 const BROWSER: Record<string, string> = { listening: "Listening", thinking: "Thinking", speaking: "Speaking" };
 const PHONE: Record<string, [title: string, hint: string]> = {
-  dialing: ["Calling", "The agent is getting ready before your phone rings."],
-  ringing: ["Ringing", "Pick up and say hello."],
-  answered: ["Picked up", "Say hello. The agent listens first to hear who answered."],
-  person: ["On the phone", "A person answered. The agent is talking."],
-  screener: ["Call screener", "An assistant is asking who is calling. The agent answers it and waits for the person."],
-  voicemail: ["Voicemail", "A voicemail answered. The agent is leaving a short message."],
-  menu: ["Phone menu", "An automatic menu answered. The agent is hanging up."],
-  recording: ["Not available", "A recording says the number can't be reached. The agent is hanging up."],
+  dialing: ["Calling", "The agent joins first, then the phone rings."],
+  ringing: ["Ringing", "Waiting for an answer."],
+  answered: ["Picked up", "Detecting who answered."],
+  person: ["On the phone", "A person answered."],
+  screener: ["Call screener", "The agent says who is calling."],
+  voicemail: ["Voicemail", "The agent leaves a short message."],
+  menu: ["Phone menu", "The agent hangs up."],
+  recording: ["Not available", "The number can't be reached."],
 };
 const CONNECTED = ["answered", "person", "screener", "voicemail", "menu", "recording"];
 const STAGES: Record<Stage, string> = {
@@ -139,6 +142,7 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
   const [typing, setTyping] = useState(false);
   const [draft, setDraft] = useState("");
   const [ending, setEnding] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [seconds, setSeconds] = useState(0);
 
   const talking = channel === "web" ? Boolean(agent) : CONNECTED.includes(phone);
@@ -172,9 +176,11 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
     const id = setTimeout(() => {
       if (!joined.current) finishRef.current("no-agent");
     }, WAIT_FOR_AGENT);
+    const slowId = setTimeout(() => setSlow(true), SLOW_START);
     return () => {
       room.off(RoomEvent.Disconnected, onGone);
       clearTimeout(id);
+      clearTimeout(slowId);
     };
   }, [room]);
   useEffect(() => {
@@ -205,10 +211,11 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
     void type(text);
   };
 
+  const waking = slow && !joined.current;
   const [title, hint] =
     channel === "phone"
       ? (PHONE[phone] ?? ["Ending the call", ""])
-      : [BROWSER[state] ?? "Connecting", agent ? "Say hello, or ask about a project." : "The agent is joining the call."];
+      : [BROWSER[state] ?? "Connecting", agent ? "Say hello." : "The agent is joining."];
   const caption = lines.at(-1);
   const card = cards[0];
   const reply = replies.at(-1);
@@ -232,7 +239,7 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
           <div className="gutter flex min-h-[9.5rem] shrink-0 flex-col justify-between gap-4 py-5 lg:min-h-[13rem] short:min-h-0 short:gap-1.5 short:py-2">
             {/* Four lines, and always the newest ones: earlier words leave at the top. */}
             <div className="flex max-h-[4lh] flex-col short:max-h-[2lh] justify-end overflow-hidden text-[clamp(1.125rem,1.7vw,1.625rem)] leading-snug font-medium">
-              <p className={`max-w-[46rem] ${!caption ? "text-dim" : caption.you ? "" : "text-voice"}`}>{caption?.text ?? hint}</p>
+              <p className={`max-w-[46rem] ${!caption ? "text-dim" : caption.you ? "" : "text-voice"}`}>{caption?.text ?? (waking ? WAKING : hint)}</p>
             </div>
             {reply && <LastReply reply={reply} />}
           </div>
