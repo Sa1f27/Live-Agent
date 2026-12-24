@@ -14,9 +14,10 @@ from livekit import api, rtc
 from livekit.agents import AgentSession, JobContext
 from livekit.agents.voice.amd import AMD, AMDCategory, AMDPredictionEvent, AMDReason
 
-from .assistant import PHONE_GREETING, SCREENER, VOICEMAIL, background
+from .assistant import background, phone_greeting, screener, voicemail
 from .config import Settings
 from .job import Job
+from .persona import Persona
 from .phone import CALLER, STATUS, Status, failure, masked
 
 log = logging.getLogger("live-agent")
@@ -62,15 +63,18 @@ def call_request(cfg: Settings, job: Job, room: str) -> api.CreateSIPParticipant
     return request
 
 
-async def dial(ctx: JobContext, cfg: Settings, session: AgentSession, job: Job) -> bool:
+async def dial(ctx: JobContext, cfg: Settings, session: AgentSession, job: Job, persona: Persona) -> bool:
     """Places the call. True once a person may be on the line; False when the call is already over."""
     who = masked(job.number or "")
     await report(ctx, Status.DIALING)
     detector = AMD(
         session,
+        # Always the same quick model on LiveKit Inference: the answer has to come within two seconds, and a visitor's
+        # own LLM may be too slow for that.
+        llm=cfg.cascade_llm,
         participant_identity=CALLER,
-        screening_instructions=SCREENER,
-        voicemail_instructions=VOICEMAIL,
+        screening_instructions=screener(persona),
+        voicemail_instructions=voicemail(persona),
         ivr_instructions=None,
         idle_timeout=4.0,  # someone who picks up and says nothing is greeted after this long
     )
@@ -108,5 +112,5 @@ async def dial(ctx: JobContext, cfg: Settings, session: AgentSession, job: Job) 
         await hang_up(ctx)
         return False
     if result.last_prediction is None:  # picked up, but nobody has spoken yet
-        session.generate_reply(instructions=PHONE_GREETING)
+        session.generate_reply(instructions=phone_greeting(persona))
     return True

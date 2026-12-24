@@ -11,25 +11,18 @@ cascade:  speech-to-text, an LLM and text-to-speech. Each stage is swappable and
 from typing import Any
 
 from google.genai import types
-from livekit.agents import NOT_GIVEN, inference, llm
+from livekit.agents import inference, llm
 from livekit.plugins import google, openai, silero
 
 from .config import Settings
-from .job import Keys
-
-# Where a visitor's own LLM key may be sent: fixed addresses, never one typed into a form.
-PROVIDERS = {
-    "deepseek": ("https://api.deepseek.com", "deepseek-chat"),
-    "openai": (None, "gpt-4.1-mini"),
-    "groq": ("https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"),
-}
+from .providers import PROVIDERS, Model
 
 
-def language_model(cfg: Settings, keys: Keys | None = None) -> llm.LLM:
-    """The visitor's LLM key, else mine, else LiveKit Inference."""
-    if keys and keys.llm_api_key:
-        base_url, model = PROVIDERS[keys.llm_provider]
-        return openai.LLM(model=model, api_key=keys.llm_api_key, temperature=0.5, base_url=base_url or NOT_GIVEN)
+def language_model(cfg: Settings, model: Model | None = None) -> llm.LLM:
+    """The visitor's LLM, else the deployment's own, else LiveKit Inference."""
+    if model:
+        # No temperature: some of the models visitors can choose refuse it.
+        return openai.LLM(model=model.name, api_key=model.api_key, base_url=PROVIDERS[model.provider].url)
     if cfg.llm_api_key and cfg.llm_api_key.get_secret_value():
         return openai.LLM(
             model=cfg.llm_model,
@@ -41,12 +34,12 @@ def language_model(cfg: Settings, keys: Keys | None = None) -> llm.LLM:
 
 
 def session_options(
-    cfg: Settings, vad: silero.VAD, engine: str | None = None, keys: Keys | None = None
+    cfg: Settings, vad: silero.VAD, engine: str | None = None, model: Model | None = None
 ) -> dict[str, Any]:
-    """Keyword arguments for AgentSession: the given engine or the configured one, on the visitor's keys if any."""
+    """Keyword arguments for AgentSession: the given engine or the configured one, on the visitor's LLM if any."""
     engine = engine or cfg.engine
-    keys = keys or Keys()
     if engine == "realtime":
+        own_key = cfg.google_api_key.get_secret_value() if cfg.google_api_key else None
         return {
             "llm": google.realtime.RealtimeModel(
                 model=cfg.realtime_model,
@@ -54,7 +47,7 @@ def session_options(
                 language="en-US",
                 # The visitor's transcript too: without it a short "Hi" can come back in another language.
                 input_audio_transcription=types.AudioTranscriptionConfig(language_codes=["en-US"]),
-                api_key=keys.google_api_key or (cfg.google_api_key.get_secret_value() if cfg.google_api_key else None),
+                api_key=model.api_key if model else own_key,
                 temperature=0.6,
                 # The Live API is served on v1beta; the SDK's default (v1) answers the WebSocket upgrade with 404.
                 api_version="v1beta",
@@ -62,13 +55,13 @@ def session_options(
             "vad": vad,
         }
 
-    model = language_model(cfg, keys)
+    answers = language_model(cfg, model)
     if engine == "text":
-        return {"llm": model}
+        return {"llm": answers}
 
     return {
         "stt": inference.STT(model=cfg.cascade_stt, language="en"),
-        "llm": model,
+        "llm": answers,
         "tts": inference.TTS(model=cfg.cascade_tts),
         "vad": vad,
         "turn_handling": {

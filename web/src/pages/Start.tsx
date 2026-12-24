@@ -1,6 +1,6 @@
 import { Mic, Phone } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { hasLine, loadOwn, type Engine, type Options } from "../api";
+import { hasAgent, hasLine, loadOwn, missing, type Engine, type Options } from "../api";
 import type { Channel } from "../call/useCall";
 import { Header } from "../components/Header";
 import { Link } from "../router";
@@ -75,11 +75,19 @@ function Browser({ engine, busy, disabled, error, onStart }: { engine: Engine; b
   );
 }
 
-function PhoneCall({ options, busy, disabled, error, onCall }: { options: Options | null; busy: boolean; disabled: boolean; error?: string; onCall: (n: string) => void }) {
+type PhoneProps = {
+  options: Options | null;
+  busy: boolean;
+  disabled: boolean;
+  error?: string;
+  number: string | null;
+  onNumber: (n: string) => void;
+  onCall: (n: string) => void;
+};
+
+function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }: PhoneProps) {
   const own = loadOwn();
-  const ownLine = Boolean(options?.ownLine && hasLine(own));
-  const ready = ownLine || Boolean(options?.sharedLine);
-  const [number, setNumber] = useState<string | null>(null);
+  const needsSetup = Boolean(options && missing(options, own, "phone"));
   const [consent, setConsent] = useState(false);
   // Start with the visitor's own country code where the line can call it.
   const region = navigator.language.split("-")[1];
@@ -102,63 +110,48 @@ function PhoneCall({ options, busy, disabled, error, onCall }: { options: Option
           Enter your number and your phone rings. Watch the call on this page while you talk.
         </p>
       </div>
-      {ready ? (
-        <form onSubmit={submit} className="grid max-w-[34rem] content-end gap-4 lg:row-start-3">
-          {error && <Notice>{error}</Notice>}
-          <div>
-            <label htmlFor="number" className="text-[0.9375rem] font-medium">
-              Your phone number
-            </label>
-            <input
-              id="number"
-              type="tel"
-              autoComplete="tel"
-              required
-              disabled={disabled}
-              value={value}
-              onChange={(e) => setNumber(e.target.value)}
-              placeholder="+49 151 23456789"
-              aria-describedby="number-hint"
-              className="mt-2.5 h-14 w-full rounded-lg border border-dim/60 bg-transparent px-4 text-[1.375rem] tracking-tight tabular-nums outline-none placeholder:text-dim/60 focus:border-pale"
-            />
-            <p id="number-hint" className="mt-2 text-[0.875rem] leading-relaxed text-dim">
-              {ownLine ? (
-                <>
-                  Calls from your own line, {own.line.caller_id}.{" "}
-                  <Link href="/line" className="text-link">
-                    Change it
-                  </Link>
-                </>
-              ) : (
-                <>With the country code. Works in: {places}.</>
-              )}
-            </p>
-          </div>
-          <label className="flex items-start gap-3 text-[0.9375rem] leading-snug">
-            <input type="checkbox" required checked={consent} disabled={disabled} onChange={(e) => setConsent(e.target.checked)} className="mt-px size-5 shrink-0 accent-voice" />
-            This is my number, and I want an AI voice agent to call it now.
+      {/* Without a setup the button leads to it first, so the form must not insist on a number yet. */}
+      <form onSubmit={submit} noValidate={needsSetup} className="grid max-w-[34rem] content-end gap-4 lg:row-start-3">
+        {error && <Notice>{error}</Notice>}
+        <div>
+          <label htmlFor="number" className="text-[0.9375rem] font-medium">
+            Your phone number
           </label>
-          <button disabled={disabled} className="action w-full bg-pale text-ink sm:w-fit sm:min-w-56">
-            <Phone className="size-5" /> {busy ? "Placing the call" : "Call me"}
-          </button>
-        </form>
-      ) : (
-        <div className="grid max-w-[34rem] content-end justify-items-start gap-5 lg:row-start-3">
-          {error && <Notice>{error}</Notice>}
-          <p className="text-[1.0625rem] leading-relaxed">
-            {!options
-              ? "Checking the phone line."
-              : options.ownLine
-                ? "This site has no phone number of its own yet. If you have a SIP line, add it and the agent calls you through it."
-                : "Phone calls are off on this site. The agent answers in the browser."}
+          <input
+            id="number"
+            type="tel"
+            autoComplete="tel"
+            required
+            disabled={disabled}
+            value={value}
+            onChange={(e) => onNumber(e.target.value)}
+            placeholder="+49 151 23456789"
+            aria-describedby="number-hint"
+            className="mt-2.5 h-14 w-full rounded-lg border border-dim/60 bg-transparent px-4 text-[1.375rem] tracking-tight tabular-nums outline-none placeholder:text-dim/60 focus:border-pale"
+          />
+          <p id="number-hint" className="mt-2 text-[0.875rem] leading-relaxed text-dim">
+            {hasLine(own) ? (
+              <>
+                Calls from your own line, {own.line.caller_id}.{" "}
+                <Link href="/setup" className="text-link">
+                  Change it
+                </Link>
+              </>
+            ) : options?.sharedLine ? (
+              <>With the country code. Works in: {places}.</>
+            ) : (
+              <>With the country code. The call goes through your own Twilio, Telnyx or other SIP line.</>
+            )}
           </p>
-          {options?.ownLine && (
-            <Link href="/line" className="action w-full bg-pale text-ink sm:w-fit">
-              Add your own line
-            </Link>
-          )}
         </div>
-      )}
+        <label className="flex items-start gap-3 text-[0.9375rem] leading-snug">
+          <input type="checkbox" required checked={consent} disabled={disabled} onChange={(e) => setConsent(e.target.checked)} className="mt-px size-5 shrink-0 accent-voice" />
+          This is my number, and I want an AI voice agent to call it now.
+        </label>
+        <button disabled={disabled} className="action w-full bg-pale text-ink sm:w-fit sm:min-w-56">
+          <Phone className="size-5" /> {busy ? "Placing the call" : "Call me"}
+        </button>
+      </form>
     </section>
   );
 }
@@ -167,32 +160,43 @@ type Props = {
   options: Options | null;
   starting: Channel | null;
   error: { channel: Channel; text: string } | null;
+  number: string | null;
+  onNumber: (number: string) => void;
   onBrowser: (engine: Engine) => void;
   onPhone: (number: string) => void;
 };
 
-export function Start({ options, starting, error, onBrowser, onPhone }: Props) {
+export function Start({ options, starting, error, number, onNumber, onBrowser, onPhone }: Props) {
+  const own = loadOwn();
+  const ready = hasAgent(own);
+  // Gemini Live needs a Gemini key: with another one, start on three models.
+  const realtime = options?.engine !== "cascade" && (!ready || own.model.provider === "gemini");
   const errorFor = (channel: Channel) => (error?.channel === channel ? error.text : undefined);
   return (
     <div className="flex min-h-svh flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
-        <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-3 pt-4 pb-7 lg:pt-6 lg:pb-9">
-          <h1 className="display text-[clamp(2.75rem,6.4vw,6.5rem)]">Call my voice agent</h1>
-          <p className="max-w-[25rem] text-[1.0625rem] leading-relaxed text-muted">
-            It answers questions about my work as an AI engineer, the way I would. Choose where to take the call.
+        <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-3 lg:flex-nowrap pt-4 pb-7 lg:pt-6 lg:pb-9">
+          <h1 className="display text-[clamp(2.75rem,5vw,5.25rem)]">Call your own voice agent</h1>
+          <p className="max-w-[27rem] text-[1.0625rem] lg:shrink-0 leading-relaxed text-muted">
+            {ready ? "It runs on your prompt and your LLM key." : "You write the prompt and bring an LLM key."} Choose where to take the call. I'm
+            Huzaifah, and you can also{" "}
+            <a href="https://huzaifah-dev.vercel.app/voice" className="text-link text-ink">
+              talk to the one that answers as me
+            </a>
+            .
           </p>
         </div>
         <div className="grid flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(6rem,1fr)_auto]">
           <Browser
-            engine={options?.engine === "cascade" ? "cascade" : "realtime"}
+            engine={realtime ? "realtime" : "cascade"}
             busy={starting === "web"}
-            disabled={starting !== null}
+            disabled={starting !== null || !options}
             error={errorFor("web")}
             onStart={onBrowser}
           />
           <Voice />
-          <PhoneCall options={options} busy={starting === "phone"} disabled={starting !== null} error={errorFor("phone")} onCall={onPhone} />
+          <PhoneCall options={options} busy={starting === "phone"} disabled={starting !== null || !options} error={errorFor("phone")} number={number} onNumber={onNumber} onCall={onPhone} />
         </div>
       </main>
     </div>

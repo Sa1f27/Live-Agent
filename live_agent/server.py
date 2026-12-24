@@ -20,8 +20,9 @@ from livekit import api
 from pydantic import BaseModel, Field
 
 from .config import settings
-from .job import Engine, Job, Keys, Line, pack
-from .phone import HOUR, Refused, authorize, check_line
+from .job import Engine, Job, Line, pack
+from .phone import DAY, HOUR, Refused, authorize, check_line
+from .providers import PROVIDERS, Model, Rejected, check
 from .store import store
 
 log = logging.getLogger("live-agent")
@@ -32,16 +33,23 @@ TOKEN_TTL = timedelta(minutes=10)
 app = FastAPI(title="Live Agent", docs_url=None, redoc_url=None)
 
 
+class Setup(BaseModel):
+    """What a visitor brings: who the agent is and the LLM it thinks with."""
+
+    prompt: str = Field(min_length=10, max_length=8000)
+    model: Model
+
+
 class SessionRequest(BaseModel):
     engine: Engine | None = None
-    keys: Keys | None = None
+    setup: Setup | None = None
 
 
 class CallRequest(BaseModel):
     number: str = Field(max_length=32)
     consent: Literal[True]  # "this is my number and I want this call"
+    setup: Setup | None = None
     line: Line | None = None
-    keys: Keys | None = None
 
 
 def client_ip(request: Request) -> str:
@@ -77,39 +85,71 @@ def room_token(room: str, *, speak: bool, job: Job | None = None) -> str:
     return token.to_jwt()
 
 
+async def allowed(request: Request, setup: Setup | None, engine: str | None = None) -> None:
+    """Without open access a visitor needs a prompt and an LLM key that works. Checks are limited, so nobody can use
+    this site to try out a list of stolen keys."""
+    cfg = settings()
+    if setup is None:
+        if not cfg.open_access:
+            raise HTTPException(422, "Add a prompt and an LLM key first.")
+        return
+    if cfg.seal_key is None:
+        raise HTTPException(503, "This site isn't set up for visitors' own keys yet.")
+    if engine == "realtime" and setup.model.provider != "gemini":
+        raise HTTPException(422, "The single model is Gemini Live, so it needs a Gemini key.")
+    if not await store().hit(f"check:{client_ip(request)}", 30, HOUR):
+        raise HTTPException(429, "That's a lot of tries for one hour. Try again later.")
+    try:
+        await check(setup.model)
+    except Rejected as rejected:
+        raise HTTPException(422, str(rejected)) from None
+
+
 @app.get("/api/options")
 async def options() -> dict[str, object]:
     """What this deployment offers, so the page only shows what works."""
     cfg = settings()
-    countries = [{"code": c, "dial": phonenumbers.country_code_for_region(c)} for c in cfg.phone_countries]
     return {
-        "sharedLine": cfg.shared_line,
-        "ownLine": cfg.own_line,
-        "countries": countries,
+        "openAccess": cfg.open_access,
+        "sharedLine": cfg.open_access and cfg.shared_line,
+        "ownSetup": cfg.seal_key is not None,
+        "countries": [{"code": c, "dial": phonenumbers.country_code_for_region(c)} for c in cfg.phone_countries],
+        "providers": [{"id": name, **p.model_dump(exclude={"url"})} for name, p in PROVIDERS.items()],
         "engine": cfg.engine,
         "seconds": cfg.max_session_seconds,
     }
 
 
+@app.post("/api/check")
+async def check_setup(request: Request, body: Setup) -> dict[str, bool]:
+    """Tells the setup page whether the key and the model work, before anyone presses call."""
+    from_this_site(request)
+    await allowed(request, body)
+    return {"ok": True}
+
+
 @app.post("/api/session")
 async def new_session(request: Request, body: SessionRequest | None = None) -> dict[str, str]:
     from_this_site(request)
-    if not await store().hit(f"session:{client_ip(request)}", settings().sessions_per_hour, HOUR):
-        raise HTTPException(429, "That's a lot of conversations for one hour. Try again later, or email me.")
-    body = body or SessionRequest()
-    if body.keys and not settings().own_line:
-        raise HTTPException(503, "This site doesn't accept your own keys.")
+    cfg, body = settings(), body or SessionRequest()
+    if not await store().hit(f"session:{client_ip(request)}", cfg.sessions_per_hour, HOUR):
+        raise HTTPException(429, "That's a lot of conversations for one hour. Try again later.")
+    await allowed(request, body.setup, body.engine or cfg.engine)
+    if not await store().hit("session:all", cfg.sessions_per_day, DAY):
+        raise HTTPException(429, "Today's conversations are used up. Try again tomorrow, or run your own copy.")
     room = f"visit-{uuid.uuid4().hex[:10]}"
-    token = room_token(room, speak=True, job=Job(engine=body.engine, room=room, keys=body.keys))
-    return {"serverUrl": settings().browser_url, "token": token, "room": room}
+    job = Job(engine=body.engine, room=room)
+    if body.setup:
+        job.prompt, job.model = body.setup.prompt, body.setup.model
+    return {"serverUrl": cfg.browser_url, "token": room_token(room, speak=True, job=job), "room": room}
 
 
 @app.post("/api/call")
 async def new_call(request: Request, body: CallRequest) -> dict[str, str]:
     from_this_site(request)
     cfg = settings()
-    if not (cfg.own_line if body.line else cfg.shared_line) or (body.keys and not cfg.own_line):
-        raise HTTPException(503, "Phone calls are off in this demo. Talk to the agent in the browser instead.")
+    if cfg.seal_key is None or (body.line is None and not (cfg.open_access and cfg.shared_line)):
+        raise HTTPException(422, "Add your phone line first.")
     try:
         async with api.LiveKitAPI(
             cfg.livekit_url.replace("ws", "http", 1), cfg.livekit_api_key, cfg.livekit_api_secret.get_secret_value()
@@ -118,14 +158,19 @@ async def new_call(request: Request, body: CallRequest) -> dict[str, str]:
             if sum(r.name.startswith("call-") for r in rooms) >= cfg.calls_at_once:
                 raise Refused(429, "The line is busy with another call. Try again in a few minutes.")
             line = check_line(body.line) if body.line else None
+            await allowed(request, body.setup)
             number = await authorize(cfg, store(), body.number, client_ip(request), own_line=line is not None)
             room = f"call-{uuid.uuid4().hex[:10]}"
-            job = Job(channel="phone", room=room, number=number, line=line, keys=body.keys)
+            job = Job(channel="phone", room=room, number=number, line=line)
+            if body.setup:
+                job.prompt, job.model = body.setup.prompt, body.setup.model
             await lk.agent_dispatch.create_dispatch(
                 api.CreateAgentDispatchRequest(agent_name=cfg.agent_name, room=room, metadata=pack(job, cfg.seal_key))
             )
     except Refused as refused:
         raise HTTPException(refused.status, str(refused)) from None
+    except HTTPException:
+        raise
     except Exception:
         # Redis or LiveKit is down. Without the limits no call is placed.
         log.exception("call not placed")

@@ -2,7 +2,7 @@ import { Link, usePath } from "../router";
 
 const PAGES = [
   ["/", "Talk"],
-  ["/line", "Your own line"],
+  ["/setup", "Your setup"],
   ["/how", "How it works"],
 ] as const;
 
@@ -10,9 +10,9 @@ export function Header({ onNavigate }: { onNavigate?: () => void }) {
   const path = usePath();
   return (
     <header className="gutter flex min-h-16 flex-wrap items-center justify-between gap-x-8 gap-y-1 py-2">
-      <a href="https://huzaifah-dev.vercel.app" className="flex items-center gap-2.5 text-[1.125rem] font-semibold tracking-tight">
-        <img src="/favicon.svg" alt="" className="size-7" /> Huzaifah
-      </a>
+      <Link href="/" onClick={onNavigate} className="flex items-center gap-2.5 text-[1.125rem] font-semibold tracking-tight">
+        <img src="/favicon.svg" alt="" className="size-7" /> Live Agent
+      </Link>
       <nav aria-label="Main" className="-mx-2 flex flex-wrap text-[0.9375rem] font-medium">
         {PAGES.map(([href, label]) => (
           <Link

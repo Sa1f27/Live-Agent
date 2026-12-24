@@ -15,17 +15,16 @@ import time
 from livekit import api, rtc
 
 from live_agent.config import settings
-from live_agent.knowledge import PROJECTS
+from live_agent.persona import host_persona
 
 SAMPLE_RATE = 24000
 EXCHANGE = [
-    ("agent", "Hey, I'm Huzaifah. I build voice agents. What would you like to know?", 2.4),
-    ("user", "What's the predictive maintenance project about?", 1.6),
+    ("agent", "Hi, this is Live Agent. What would you like to know about this project?", 2.4),
+    ("user", "How does it call my phone?", 1.6),
     (
         "agent",
-        "It predicts engine failures across a SCANIA truck fleet and picks workshop visits by cost. "
-        "It's on your screen now. On five thousand test trucks it saves twenty-six percent against no "
-        "prediction.",
+        "Through a SIP trunk. Live Agent joins the room first, gets ready, and then your phone rings. It's on your "
+        "screen now.",
         4.5,
     ),
 ]
@@ -106,7 +105,7 @@ async def main() -> None:
             await state("thinking")
             await asyncio.sleep(0.5)
             if "screen" in text:
-                payload = json.dumps(PROJECTS["predictive-maintenance"].card())
+                payload = json.dumps(host_persona().projects[0].card())
                 await room.local_participant.perform_rpc(
                     destination_identity=visitor, method="show_project", payload=payload
                 )

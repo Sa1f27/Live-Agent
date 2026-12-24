@@ -1,12 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { getOptions, loadOwn, startCall, startSession, type Engine, type Options, type Session } from "./api";
+import { getOptions, loadOwn, missing, startCall, startSession, type Engine, type Options, type Session } from "./api";
 import type { Outcome } from "./call/Script";
 import type { Channel } from "./call/useCall";
 import { Ended } from "./pages/Ended";
 import { How } from "./pages/How";
-import { Line } from "./pages/Line";
+import { Setup } from "./pages/Setup";
 import { Start } from "./pages/Start";
-import { usePath } from "./router";
+import { go, usePath } from "./router";
 
 const loadCall = () => import("./call/CallScreen");
 const Call = lazy(loadCall);
@@ -18,22 +18,31 @@ type Phase =
   | { kind: "live"; session: Session; request: Request }
   | { kind: "ended"; outcome: Outcome; request: Request };
 
-const TITLES: Record<string, string> = { "/line": "Your own line", "/how": "How it works" };
+const TITLES: Record<string, string> = { "/setup": "Your setup", "/how": "How it works" };
 
 export function App() {
   const path = usePath();
   const [options, setOptions] = useState<Options | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  const [number, setNumber] = useState<string | null>(null); // kept while the visitor is on the setup page
   const [error, setError] = useState<{ channel: Channel; text: string } | null>(null);
 
   useEffect(() => {
     getOptions().then(setOptions, () => setError({ channel: "web", text: "The service isn't answering. Reload the page in a minute." }));
   }, []);
   useEffect(() => {
-    document.title = TITLES[path] ? `${TITLES[path]} | Huzaifah's voice agent` : "Huzaifah's voice agent";
+    document.title = TITLES[path] ? `${TITLES[path]} | Live Agent` : "Live Agent: call your own voice agent";
   }, [path]);
 
   const start = async (request: Request) => {
+    const own = loadOwn();
+    // Without a prompt, a key or a line there is no call to start: ask for them instead.
+    const needs = options && missing(options, own, request.channel === "phone" ? "phone" : request.engine);
+    if (needs) {
+      setPhase({ kind: "idle" });
+      go(`/setup?for=${needs}`);
+      return;
+    }
     setError(null);
     setPhase({ kind: "starting", channel: request.channel });
     void loadCall();
@@ -44,7 +53,6 @@ export function App() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
       }
-      const own = loadOwn();
       const session = request.channel === "web" ? await startSession(request.engine, own) : await startCall(request.number, own);
       setPhase({ kind: "live", session, request });
     } catch (e) {
@@ -84,13 +92,15 @@ export function App() {
       />
     );
   }
-  if (path === "/line") return <Line options={options} />;
+  if (path === "/setup") return <Setup options={options} />;
   if (path === "/how") return <How />;
   return (
     <Start
       options={options}
       starting={phase.kind === "starting" ? phase.channel : null}
       error={error}
+      number={number}
+      onNumber={setNumber}
       onBrowser={(engine) => void start({ channel: "web", engine })}
       onPhone={(number) => void start({ channel: "phone", number })}
     />

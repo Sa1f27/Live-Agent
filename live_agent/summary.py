@@ -1,5 +1,5 @@
-"""After a conversation: a short summary for me, emailed through Resend. Runs on the server, so no key ever reaches
-the browser (v1 sent a hard-coded key from the page, which let anyone trigger email)."""
+"""After a conversation: a short summary for whoever runs the agent, emailed through Resend. Runs on the
+server, so no key ever reaches the browser (v1 sent a hard-coded key from the page, which let anyone trigger email)."""
 
 import html
 import logging
@@ -14,7 +14,7 @@ from .engines import language_model
 log = logging.getLogger("live-agent")
 
 PROMPT = """\
-Summarise this conversation between a visitor and my voice agent (speaking as me) for my inbox, in at most four
+Summarise this conversation between a visitor and my voice agent for my inbox, in at most four
 short lines, plain text: who the visitor seems to be and what they wanted, the questions that mattered, anything
 I should follow up on. No preamble. If it was only a greeting or a test, say so in one line."""
 
@@ -62,7 +62,7 @@ async def send(cfg: Settings, visit: Visit, turns: list[tuple[str, str]], second
         log.warning("summary failed: %s", exc)
         summary = "(summary failed; transcript below)"
     log.info("conversation summary: %s", summary.replace("\n", " | "))
-    if not cfg.resend_api_key:
+    if not (cfg.resend_api_key and cfg.summary_to):
         return
     where = "phone call" if visit.channel == "phone" else "browser"
     subject = f"Live Agent ({where}): {visit.contact['name'] if visit.contact else 'a visitor'}, {len(turns)} turns"

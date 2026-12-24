@@ -4,6 +4,7 @@ Run locally with `uv run python -m live_agent.worker dev`, or `start` in product
 """
 
 import asyncio
+import contextlib
 import json
 import logging
 import time
@@ -11,25 +12,29 @@ import time
 from dotenv import load_dotenv
 from livekit import rtc
 from livekit.agents import (
+    NOT_GIVEN,
     AgentServer,
     AgentSession,
     AgentStateChangedEvent,
     CloseEvent,
+    ErrorEvent,
     JobContext,
     JobProcess,
     MetricsCollectedEvent,
     UserStateChangedEvent,
     cli,
+    llm,
     metrics,
     room_io,
 )
 from livekit.plugins import silero
 
-from .assistant import Huzaifah, Visit, background
+from .assistant import Visit, VoiceAgent, background
 from .config import Settings, settings
-from .dialer import dial, hang_up
+from .dialer import dial, hang_up, report
 from .engines import session_options
 from .job import Job, unpack
+from .persona import host_persona, visitor_persona
 from .phone import CALLER, Status, number_key
 from .summary import send
 
@@ -44,6 +49,7 @@ server = AgentServer(shutdown_process_timeout=30.0)
 
 
 def prewarm(proc: JobProcess) -> None:
+    host_persona()  # a persona file that can't be read shows up now, not in the first call
     # Load the VAD once per process, not per conversation, so a new visitor doesn't wait for it.
     proc.userdata["vad"] = silero.VAD.load()
 
@@ -86,14 +92,14 @@ async def entrypoint(ctx: JobContext) -> None:
 
 async def converse(ctx: JobContext, cfg: Settings, job: Job) -> None:
     on_phone = job.channel == "phone"
-
+    persona = visitor_persona(job.prompt) if job.prompt else host_persona()
     visit = Visit(channel=job.channel, number_key=number_key(cfg, job.number) if job.number else None)
     started = time.monotonic()
     # The phone always runs the cascade: telling a person from a voicemail needs the transcript of each turn before
     # the reply starts, which a speech-to-speech model with its own turn detection doesn't offer.
     engine = "cascade" if on_phone else job.engine
     session: AgentSession[Visit] = AgentSession(
-        userdata=visit, **session_options(cfg, ctx.proc.userdata["vad"], engine, job.keys)
+        userdata=visit, **session_options(cfg, ctx.proc.userdata["vad"], engine, job.model)
     )
     usage = metrics.UsageCollector()
 
@@ -123,6 +129,21 @@ async def converse(ctx: JobContext, cfg: Settings, job: Job) -> None:
             event = {"kind": "first_audio", "ms": ms}
             background(ctx.room.local_participant.publish_data(json.dumps(event), reliable=True, topic="latency"))
 
+    gave_up = asyncio.Event()
+
+    async def _give_up() -> None:
+        """The LLM is out of quota or down. The voice still works, so say it instead of leaving a silent line."""
+        gave_up.set()
+        await report(ctx, Status.NO_MODEL)
+        with contextlib.suppress(Exception):
+            await session.say("Sorry, the language model isn't answering, so I have to end this call.")
+        await hang_up(ctx, Status.NO_MODEL)
+
+    @session.on("error")
+    def _on_error(ev: ErrorEvent) -> None:
+        if isinstance(ev.error, llm.LLMError) and not ev.error.recoverable and not gave_up.is_set():
+            background(_give_up())
+
     async def _after() -> None:
         turns = [
             (item.role, item.text_content or "")
@@ -130,14 +151,18 @@ async def converse(ctx: JobContext, cfg: Settings, job: Job) -> None:
             if item.type == "message" and item.role in ("user", "assistant") and item.text_content
         ]
         log.info("usage: %s", usage.get_summary())
+        if persona.visitors:  # what is said on a visitor's own prompt is theirs: nobody else gets a copy
+            return
         await send(cfg, visit, turns, time.monotonic() - started)
 
     ctx.add_shutdown_callback(_after)
 
+    # LiveKit Cloud can record sessions. Never one on a visitor's own prompt.
+    record = False if persona.visitors else NOT_GIVEN
     if on_phone:
         # The page that asked for the call is in the room too, to show it. The agent listens to the phone only.
         options = room_io.RoomOptions(participant_identity=CALLER)
-        await session.start(agent=Huzaifah("phone"), room=ctx.room, room_options=options)
+        await session.start(agent=VoiceAgent(persona, "phone"), room=ctx.room, room_options=options, record=record)
 
         @ctx.room.local_participant.register_rpc_method("hang_up")
         async def _hang_up(_: rtc.RpcInvocationData) -> str:
@@ -147,19 +172,20 @@ async def converse(ctx: JobContext, cfg: Settings, job: Job) -> None:
         @session.on("close")
         def _on_close(ev: CloseEvent) -> None:
             # Whoever ended it, nobody is left on an open line; a broken engine is reported as one.
-            background(hang_up(ctx, Status.FAILED if ev.error else None))
+            if not gave_up.is_set():
+                background(hang_up(ctx, Status.FAILED if ev.error else None))
 
-        if not await dial(ctx, cfg, session, job):
+        if not await dial(ctx, cfg, session, job, persona):
             return
     else:
         looks_up = (engine or cfg.engine) != "cascade"
-        await session.start(agent=Huzaifah(looks_up=looks_up), room=ctx.room)
+        await session.start(agent=VoiceAgent(persona, looks_up=looks_up), room=ctx.room, record=record)
 
     # A conversation has a time limit, so the free agent minutes last. The agent says goodbye itself.
     async def _limit() -> None:
         await asyncio.sleep(cfg.max_session_seconds)
         handle = session.generate_reply(
-            instructions="Time's up for this demo. Thank them in one sentence and mention the email on screen."
+            instructions="Time's up for this demo. Thank them and say goodbye in one sentence."
         )
         await handle.wait_for_playout()
         if on_phone:

@@ -8,14 +8,14 @@ const PATHS = [
     steps: [
       ["You press start", "The page asks for the microphone, then for a token to one new room."],
       ["WebRTC", "Your voice goes straight to LiveKit, encrypted, with echo cancellation from the browser."],
-      ["The agent joins", "LiveKit sends the agent into the room, and it greets you."],
+      ["The agent joins", "LiveKit sends the agent into the room with your prompt, and it greets you."],
     ],
   },
   {
     name: "Phone",
     tone: "bg-stage text-pale",
     steps: [
-      ["You enter a number", "It is checked first: a real number, an allowed country, and the call limits."],
+      ["You enter a number", "It is checked first: a real, ordinary number, and the call limits."],
       ["SIP", "The agent joins the room and gets ready. Then a SIP trunk makes your phone ring."],
       ["You pick up", "The agent hears who answered and speaks once you have said hello."],
     ],
@@ -40,10 +40,10 @@ const REPLY = [
 ] as const;
 
 const LIMITS = [
-  ["Who can be called", "Ordinary mobile and landline numbers in a few countries. Premium numbers are refused."],
+  ["Who can be called", "Ordinary mobile and landline numbers. Premium numbers and invalid ones are refused."],
   ["How often", "Limits for each visitor, each number and each day, and only two calls at a time."],
   ["Stop calling me", "Say it on the phone and the number is never called again. Only a keyed hash of it is kept."],
-  ["Private details", "Phone numbers and SIP passwords travel encrypted, work for two minutes and in one room only."],
+  ["Private details", "Prompts, phone numbers, SIP passwords and keys travel encrypted, for two minutes and one room."],
 ] as const;
 
 const HOSTS = [

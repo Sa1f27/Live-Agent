@@ -1,7 +1,8 @@
 """What the web service tells the agent worker about a conversation, carried as the job's metadata.
 
-Metadata shows up in LiveKit's dashboard and logs, so anything private (a phone number, a visitor's own SIP password
-or model key) travels sealed: encrypted with SEAL_KEY, valid for two minutes and only in the room it was made for.
+Metadata shows up in LiveKit's dashboard and logs, so anything private (a phone number, a visitor's own
+prompt, SIP password or model key) travels sealed: encrypted with SEAL_KEY, valid for two minutes and only in the room
+it was made for.
 Nothing is written to a database, so there is nothing to leak or to clean up.
 """
 
@@ -12,6 +13,8 @@ from typing import Literal
 
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import BaseModel, Field, SecretStr, ValidationError
+
+from .providers import Model
 
 SEAL_SECONDS = 120
 
@@ -27,25 +30,18 @@ class Line(BaseModel):
     caller_id: str
 
 
-class Keys(BaseModel):
-    """A visitor's own model keys, used for one conversation."""
-
-    google_api_key: str = Field(default="", repr=False)
-    llm_provider: Literal["deepseek", "openai", "groq"] = "deepseek"
-    llm_api_key: str = Field(default="", repr=False)
-
-
 class Job(BaseModel):
     channel: Literal["web", "phone"] = "web"
     engine: Engine | None = None  # None: whatever ENGINE says
     room: str | None = None
     number: str | None = Field(default=None, repr=False)
     line: Line | None = None  # None: the deployment's own trunk
-    keys: Keys | None = None
+    prompt: str | None = Field(default=None, repr=False)  # None: the persona of whoever runs this
+    model: Model | None = None  # None: the deployment's own LLM
 
     @property
     def private(self) -> bool:
-        return bool(self.number or self.line or self.keys)
+        return bool(self.number or self.line or self.prompt or self.model)
 
 
 def _box(key: SecretStr) -> Fernet:

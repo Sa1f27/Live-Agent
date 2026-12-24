@@ -1,7 +1,7 @@
 """Places real SIP calls to the test phone and prints what the page would show, one line per event.
 
     docker compose --profile test up -d redis livekit sip phone      then start a worker against it
-    uv run python -m scripts.check_calls person voicemail busy
+    OPEN_ACCESS=true uv run python -m scripts.check_calls person voicemail busy
 
 Each case is a number the test phone knows (tests/phone/phone.py). What the phone heard is saved as a recording in
 tests/phone/recordings. `cancel` hangs up from the page while the phone is still ringing;

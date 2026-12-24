@@ -18,12 +18,11 @@ export function usePersonIdentity(channel: Channel) {
   return channel === "phone" ? CALLER : room.localParticipant.identity;
 }
 
-/** How the phone call is going: the agent's own status, and the ringing the carrier reports. */
-export function usePhoneStatus(channel: Channel): string {
+/** How the call is going: the agent's own status and, for a phone, the ringing the carrier reports. */
+export function useCallStatus(channel: Channel): string {
   const room = useRoomContext();
-  const [status, setStatus] = useState("dialing");
+  const [status, setStatus] = useState(channel === "phone" ? "dialing" : "answered");
   useEffect(() => {
-    if (channel !== "phone") return;
     const read = () => {
       let next = "";
       for (const p of room.remoteParticipants.values()) {
@@ -37,7 +36,7 @@ export function usePhoneStatus(channel: Channel): string {
     const events = [RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantConnected, RoomEvent.Connected] as const;
     events.forEach((e) => room.on(e, read));
     return () => events.forEach((e) => room.off(e, read));
-  }, [room, channel]);
+  }, [room]);
   return status;
 }
 

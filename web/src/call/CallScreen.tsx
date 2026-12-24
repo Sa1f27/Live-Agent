@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentProps, type For
 import type { Session } from "../api";
 import { clock, inSeconds, Script, type Outcome } from "./Script";
 import { drawTrace, STEP, type Mark } from "./trace";
-import { useCards, useLevels, usePhoneStatus, useReplies, useTranscript, type Card, type Channel, type Line, type Reply, type Stage } from "./useCall";
+import { useCallStatus, useCards, useLevels, useReplies, useTranscript, type Card, type Channel, type Line, type Reply, type Stage } from "./useCall";
 
 const WAIT_FOR_AGENT = 30_000;
 
@@ -39,7 +39,11 @@ function Trace({ channel, marks, ringing }: { channel: Channel; marks: Mark[]; r
     <div className="relative min-h-24 flex-1 short:min-h-16">
       <canvas ref={canvas} className="absolute inset-0 size-full" role="img" aria-label="Both voices as they speak, the agent above the line and you below it" />
       <span className="gutter absolute top-1 left-0 text-[0.875rem] font-medium text-voice">Agent</span>
-      <span className="gutter absolute bottom-1 left-0 text-[0.875rem] font-medium text-pale">You</span>
+      {!ringing && (
+        <span className="gutter absolute top-1/2 left-0 mt-3 text-[0.875rem] font-medium text-pale short:mt-1">
+          <span className="-mx-1.5 rounded bg-stage px-1.5 py-0.5">You</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -47,7 +51,7 @@ function Trace({ channel, marks, ringing }: { channel: Channel; marks: Mark[]; r
 function Project({ card }: { card: Card }) {
   return (
     <article key={card.slug} className="arrive flex min-w-0 items-center gap-4 side:block">
-      <img src={card.image} alt="" className="aspect-[8/5] w-28 shrink-0 rounded-lg bg-lift object-cover object-top sm:w-64 side:w-full short:aspect-[8/3]" />
+      {card.image && <img src={card.image} alt="" className="aspect-[8/5] w-28 shrink-0 rounded-lg bg-lift object-cover object-top sm:w-64 side:w-full short:aspect-[8/3]" />}
       <div className="min-w-0 side:mt-4 short:mt-2">
         <h2 className="text-[1.125rem] font-semibold tracking-tight side:text-[1.375rem] short:text-[1.125rem]">{card.title}</h2>
         <p className="mt-1 line-clamp-2 text-[0.9375rem] leading-snug text-dim sm:line-clamp-none">{card.summary}</p>
@@ -120,7 +124,7 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
   const room = useRoomContext();
   const connection = useConnectionState();
   const { state, agent } = useVoiceAssistant();
-  const phone = usePhoneStatus(channel);
+  const phone = useCallStatus(channel);
   const { lines, type } = useTranscript(channel);
   const cards = useCards();
   const [marks] = useState<Mark[]>([]);
@@ -141,7 +145,7 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
 
   // The end of the call: the room closed, the agent left, or it never came.
   const outcome = useRef<Outcome>(null!);
-  outcome.current = { status: channel === "phone" ? phone : "answered", seconds, replies, lines, cards };
+  outcome.current = { status: phone, seconds, replies, lines, cards };
   const over = useRef(false);
   const finish = useCallback(
     (status?: string) => {

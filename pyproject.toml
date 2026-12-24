@@ -1,11 +1,12 @@
 [project]
 name = "live-agent"
 version = "3.0.0"
-description = "A voice agent you can talk to in the browser or on the phone: it answers questions about my work, shows the project it is talking about and measures its own latency."
+description = "A voice agent for the browser and the phone, on your own prompt, SIP line and LLM key."
 readme = "README.md"
 requires-python = ">=3.12,<3.14"
 # The web service only, so it stays small enough for a serverless host.
 dependencies = [
+    "aiohttp>=3.11",
     "cryptography>=44",
     "fastapi>=0.115",
     "livekit-api>=1.0",

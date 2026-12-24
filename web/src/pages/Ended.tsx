@@ -1,10 +1,8 @@
-import { hasLine, loadOwn } from "../api";
+import { hasAgent, hasLine, loadOwn } from "../api";
 import { clock, inSeconds, Script, type Outcome } from "../call/Script";
 import type { Channel } from "../call/useCall";
 import { Header } from "../components/Header";
 import { Link } from "../router";
-
-const EMAIL = "huzaif027@gmail.com";
 
 function verdict(status: string, channel: Channel): [title: string, text: string] {
   if (channel === "phone") {
@@ -24,8 +22,11 @@ function verdict(status: string, channel: Channel): [title: string, text: string
     };
     if (known[status]) return known[status];
   }
+  if (status === "no-model") return ["Your LLM stopped answering", "The provider is busy, or the key has no credit left. Try again in a minute, or choose another model in your setup."];
   if (status === "no-agent") return ["The agent didn't join", "It may be starting up. Try again in a minute."];
-  return ["Thanks for calling", "I get a short summary of the call. If you left your email, I'll reply there."];
+  return hasAgent(loadOwn())
+    ? ["Call ended", "This page has the only copy of what was said. Change the prompt and call again to hear the difference."]
+    : ["Thanks for calling", "Add your own prompt to hear the same agent as someone else."];
 }
 
 export function Ended({ channel, outcome, onAgain, onClose }: { channel: Channel; outcome: Outcome; onAgain: () => void; onClose: () => void }) {
@@ -53,9 +54,9 @@ export function Ended({ channel, outcome, onAgain, onClose }: { channel: Channel
             <Link href="/" onClick={onClose} className="text-link py-2">
               Choose another way
             </Link>
-            <a href={`mailto:${EMAIL}`} className="text-link py-2">
-              Email me
-            </a>
+            <Link href="/setup" onClick={onClose} className="text-link py-2">
+              Change the setup
+            </Link>
           </div>
           {facts.length > 0 && (
             <dl className="mt-14 grid max-w-[30rem] gap-3 text-[1.0625rem]">

@@ -41,6 +41,7 @@ class Status(StrEnum):
     NO_ANSWER = "no-answer"
     UNREACHABLE = "unreachable"
     FAILED = "failed"
+    NO_MODEL = "no-model"  # the LLM stopped answering, on the phone or in the browser
 
 
 class Refused(Exception):
@@ -95,7 +96,7 @@ def check_line(line: Line) -> Line:
 async def authorize(cfg: Settings, store: Store, raw: str, visitor: str, *, own_line: bool = False) -> str:
     """The number to dial if every rule allows it, or Refused. Counts against the limits.
 
-    On their own line a visitor pays for the call, so any country is fine and the daily budget doesn't apply.
+    On their own line a visitor pays the carrier, so any country is fine and a number may be called more often.
     """
     number = parse_number(raw, None if own_line else cfg.phone_countries)
     key = number_key(cfg, number)
@@ -103,9 +104,7 @@ async def authorize(cfg: Settings, store: Store, raw: str, visitor: str, *, own_
         raise Refused(403, "This number asked not to be called.")
     if not await store.hit(f"call:visitor:{visitor}", cfg.calls_per_visitor_hour, HOUR):
         raise Refused(429, "That's a lot of calls for one hour. Try again later.")
-    if own_line:
-        return number
-    if not await store.hit(f"call:number:{key}", cfg.calls_per_number_day, DAY):
+    if not own_line and not await store.hit(f"call:number:{key}", cfg.calls_per_number_day, DAY):
         raise Refused(429, "This number was already called today. Try again tomorrow.")
     if not await store.hit("call:all", cfg.calls_per_day, DAY):
         raise Refused(429, "Today's calls are used up. Talk to the agent in the browser instead.")

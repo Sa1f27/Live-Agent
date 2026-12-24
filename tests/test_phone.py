@@ -67,10 +67,11 @@ async def test_each_limit_holds():
         await authorize(cfg, store, "+4915123456781", "d")
 
 
-async def test_an_own_line_has_no_daily_budget_but_keeps_the_other_rules():
-    cfg, store = config(calls_per_day=0, calls_per_visitor_hour=1), MemoryStore()
-    assert await authorize(cfg, store, "+33 6 12 34 56 78", "a", own_line=True) == "+33612345678"
-    with pytest.raises(Refused, match="one hour"):
+async def test_an_own_line_calls_any_country_within_the_same_daily_budget():
+    cfg, store = config(calls_per_day=2, calls_per_number_day=1), MemoryStore()
+    for _ in range(2):  # the carrier's bill is the visitor's, so one number may ring more often
+        assert await authorize(cfg, store, "+33 6 12 34 56 78", "a", own_line=True) == "+33612345678"
+    with pytest.raises(Refused, match="used up"):
         await authorize(cfg, store, NUMBER, "a", own_line=True)
 
 

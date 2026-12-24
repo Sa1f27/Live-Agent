@@ -6,21 +6,27 @@ import time
 from types import SimpleNamespace
 
 import pytest
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 from fastapi.testclient import TestClient
 from livekit.agents import metrics
 from pydantic import SecretStr
 
 from live_agent import job as jobs
-from live_agent import server
-from live_agent.assistant import ProjectSlug
+from live_agent import providers, server
 from live_agent.config import Settings
 from live_agent.job import Job, Line, pack, unpack
-from live_agent.knowledge import PROJECTS
+from live_agent.persona import host_persona
+from live_agent.providers import PROVIDERS, Model, Rejected
 from live_agent.store import MemoryStore
 from live_agent.worker import latency_event
 
 KEY = SecretStr("a-test-key")
 NUMBER = "+4915123456789"
+SETUP = {
+    "prompt": "You are the front desk of a bike shop.",
+    "model": {"provider": "openai", "name": "gpt-4.1-mini", "api_key": "sk-mine-123"},
+}
 LINE = {"host": "example.pstn.twilio.com", "username": "me", "password": "hunter2", "caller_id": "+4930901820"}
 
 
@@ -52,13 +58,23 @@ class FakeLiveKit:
 
 @pytest.fixture
 def site(monkeypatch):
-    """The web service with chosen settings, an empty store and no LiveKit."""
+    """The web service with chosen settings, an empty store, no LiveKit and providers that accept every key but one."""
+
+    async def fake_check(model: Model) -> None:
+        if model.api_key == "wrong-key":
+            raise Rejected("OpenAI rejected this API key.")
 
     def make(**overrides) -> TestClient:
-        defaults = {"seal_key": KEY, "sip_trunk_id": "ST_test", "redis_url": SecretStr("redis://unused")}
+        defaults = {
+            "open_access": True,
+            "seal_key": KEY,
+            "sip_trunk_id": "ST_test",
+            "redis_url": SecretStr("redis://unused"),
+        }
         cfg, fresh = Settings(_env_file=None, **{**defaults, **overrides}), MemoryStore()
         monkeypatch.setattr(server, "settings", lambda: cfg)
         monkeypatch.setattr(server, "store", lambda: fresh)
+        monkeypatch.setattr(server, "check", fake_check)
         monkeypatch.setattr(server.api, "LiveKitAPI", FakeLiveKit)
         FakeLiveKit.rooms, FakeLiveKit.dispatched = [], []
         return TestClient(server.app)
@@ -75,7 +91,7 @@ def test_a_browser_token_joins_one_fresh_room_and_brings_the_agent(site):
     assert c["exp"] - c["nbf"] <= 600
 
 
-def test_the_portfolio_can_still_start_a_session_without_a_body(site):
+def test_a_session_needs_no_body_with_open_access(site):
     c = claims(site().post("/api/session").json()["token"])
     assert c["roomConfig"]["agents"] == [{"agentName": "huzaifah"}]
 
@@ -119,23 +135,68 @@ def test_a_call_needs_consent(site):
     assert not FakeLiveKit.dispatched
 
 
-def test_a_visitor_can_bring_a_line_where_the_site_has_none(site):
-    client = site(sip_trunk_id=None, redis_url=None)
+def test_without_open_access_a_visitor_brings_the_prompt_and_the_key(site):
+    client = site(open_access=False)
     options = client.get("/api/options").json()
-    assert options["sharedLine"] is False and options["ownLine"] is True
-    assert client.post("/api/call", json={"number": NUMBER, "consent": True}).status_code == 503
-    res = client.post("/api/call", json={"number": NUMBER, "consent": True, "line": LINE})
+    assert options["openAccess"] is False and options["sharedLine"] is False and options["ownSetup"] is True
+    assert client.post("/api/session").status_code == 422
+    assert client.post("/api/session", json={"engine": "cascade"}).status_code == 422
+    data = client.post("/api/session", json={"engine": "cascade", "setup": SETUP}).json()
+    metadata = claims(data["token"])["roomConfig"]["agents"][0]["metadata"]
+    assert "sk-mine" not in metadata and "bike" not in metadata
+    job = unpack(metadata, KEY, data["room"])
+    assert job and job.prompt == SETUP["prompt"] and job.model and job.model.api_key == "sk-mine-123"
+
+
+def test_without_open_access_a_call_needs_the_visitors_agent_and_line(site):
+    client = site(open_access=False)
+    body = {"number": NUMBER, "consent": True}
+    assert client.post("/api/call", json=body).status_code == 422
+    assert client.post("/api/call", json=body | {"setup": SETUP}).status_code == 422  # never on the site's own number
+    assert client.post("/api/call", json=body | {"line": LINE}).status_code == 422
+    assert not FakeLiveKit.dispatched
+    res = client.post("/api/call", json=body | {"setup": SETUP, "line": LINE})
     (request,) = FakeLiveKit.dispatched
-    assert "hunter2" not in request.metadata and "twilio" not in request.metadata
+    assert not any(secret in request.metadata for secret in ("hunter2", "twilio", "sk-mine", "bike"))
     job = unpack(request.metadata, KEY, res.json()["room"])
-    assert job and job.line and job.line.password == "hunter2"
+    assert job and job.line and job.line.password == "hunter2" and job.prompt == SETUP["prompt"]
 
 
-def test_phone_calls_are_off_without_a_seal_key(site):
-    client = site(seal_key=None)
-    options = client.get("/api/options").json()
-    assert options["sharedLine"] is False and options["ownLine"] is False
-    assert client.post("/api/call", json={"number": NUMBER, "consent": True, "line": LINE}).status_code == 503
+def test_a_key_the_provider_rejects_stops_before_the_call(site):
+    client = site(open_access=False)
+    wrong = {**SETUP, "model": {**SETUP["model"], "api_key": "wrong-key"}}
+    assert client.post("/api/check", json=SETUP).json() == {"ok": True}
+    for path, body in (
+        ("/api/check", wrong),
+        ("/api/session", {"engine": "cascade", "setup": wrong}),
+        ("/api/call", {"number": NUMBER, "consent": True, "setup": wrong, "line": LINE}),
+    ):
+        res = client.post(path, json=body)
+        assert res.status_code == 422 and "rejected" in res.json()["detail"]
+    assert not FakeLiveKit.dispatched
+
+
+def test_one_model_needs_a_gemini_key(site):
+    client = site()
+    assert client.post("/api/session", json={"engine": "realtime", "setup": SETUP}).status_code == 422
+    gemini = {**SETUP, "model": {"provider": "gemini", "name": "gemini-3.8-flash", "api_key": "AIza-mine"}}
+    assert client.post("/api/session", json={"engine": "realtime", "setup": gemini}).status_code == 200
+
+
+def test_all_visitors_together_have_a_daily_limit(site):
+    client = site(sessions_per_day=1)
+    assert [client.post("/api/session").status_code for _ in range(2)] == [200, 429]
+
+
+def test_own_details_are_off_without_a_seal_key(site):
+    client = site(seal_key=None, open_access=False)
+    assert client.get("/api/options").json()["ownSetup"] is False
+    assert client.post("/api/session", json={"setup": SETUP}).status_code == 503
+    assert (
+        client.post("/api/call", json={"number": NUMBER, "consent": True, "setup": SETUP, "line": LINE}).status_code
+        == 422
+    )
+    assert not FakeLiveKit.dispatched
 
 
 def test_only_so_many_calls_at_once(site):
@@ -176,6 +237,8 @@ def test_open_metadata_can_choose_an_engine_and_nothing_else():
 
 
 def test_private_details_never_print():
+    job = Job(prompt="secret plan", model=Model(**SETUP["model"]))
+    assert "secret plan" not in repr(job) and "sk-mine" not in repr(job)
     assert "hunter2" not in repr(Line(**LINE)) and NUMBER not in repr(Job(number=NUMBER))
 
 
@@ -186,7 +249,35 @@ def test_latency_events_are_milliseconds():
     assert latency_event(eou) == {"kind": "end_of_turn", "ms": 412}
 
 
-def test_every_project_is_reachable_by_the_tool():
-    assert set(ProjectSlug.__args__) == set(PROJECTS)
-    for p in PROJECTS.values():
-        assert p.image.startswith("https://") and p.facts and p.summary
+def test_the_example_persona_is_complete_and_names_nobody():
+    persona = host_persona()
+    assert persona.projects and all(p.facts and p.summary for p in persona.projects)
+    assert not persona.email and not persona.visitors
+
+
+@pytest.mark.parametrize(
+    "status, body, rejected",
+    [
+        (401, {}, True),
+        (400, {}, True),
+        (200, {"data": [{"id": "models/another"}]}, True),
+        (200, {"data": [{"id": "models/gemini-3.8-flash"}]}, False),
+        (500, {}, False),  # the provider's problem, not the key's
+        (200, {"unexpected": 1}, False),
+    ],
+)
+async def test_a_key_is_checked_with_its_provider(monkeypatch, status, body, rejected):
+    async def handle(_: web.Request) -> web.Response:
+        return web.json_response(body, status=status)
+
+    app = web.Application()
+    app.router.add_get("/models", handle)
+    async with TestServer(app) as provider:
+        fake = PROVIDERS["gemini"].model_copy(update={"url": str(provider.make_url("")).rstrip("/")})
+        monkeypatch.setitem(PROVIDERS, "gemini", fake)
+        model = Model(provider="gemini", name="gemini-3.8-flash", api_key="AIza-mine")
+        if rejected:
+            with pytest.raises(Rejected):
+                await providers.check(model)
+        else:
+            await providers.check(model)
