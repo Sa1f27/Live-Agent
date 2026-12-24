@@ -5,16 +5,17 @@ bring an LLM key, and a phone line if it should call you. Every reply is timed.
 
 ![The start page: call the agent in the browser or on your phone](docs/images/start.png)
 
-| Your setup | During a call | While the phone rings |
+| Your setup | During a call | After a phone call |
 | --- | --- | --- |
-| ![The setup page: prompt, LLM key and phone line](docs/images/setup.png) | ![Both voices drawn live, with the time of the last reply](docs/images/call.png) | ![The page shows the phone ringing](docs/images/ringing.png) |
+| ![The setup page: prompt, LLM key and phone line](docs/images/setup.png) | ![Both voices drawn live, with the time of the last reply](docs/images/call.png) | ![The result of a call: a voicemail answered, with each step in seconds](docs/images/result.png) |
 
 ## What it does
 
 - **Calls your phone.** Enter a number, and the agent dials it through a SIP trunk. The page follows the call live:
   ringing, answered, both voices, the transcript, and why it ended.
-- **Knows who picked up.** A person gets the conversation. A voicemail gets one short message. A call screener is told
-  who is calling. A phone menu or a "this number is switched off" recording gets a hang-up.
+- **Knows who picked up.** Voicemail, IVR and call screener detection: a person gets the conversation, a voicemail gets
+  one short message and a call screener is told who is calling. A phone menu (IVR) or a "this number is switched off"
+  recording gets a hang-up.
 - **Says why a call failed.** The page ends with the steps of the call in seconds, who or what picked up, and the
   carrier's own answer, like `486 Busy Here`.
 - **Talks in the browser.** Two engines to choose from: Gemini Live, one speech-to-speech model, or a cascade of
