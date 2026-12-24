@@ -4,6 +4,7 @@ import type { Outcome } from "./call/Script";
 import type { Channel } from "./call/useCall";
 import { Ended } from "./pages/Ended";
 import { How } from "./pages/How";
+import { NotFound } from "./pages/Problem";
 import { Setup } from "./pages/Setup";
 import { Start } from "./pages/Start";
 import { go, usePath } from "./router";
@@ -31,7 +32,7 @@ export function App() {
     getOptions().then(setOptions, () => setError({ channel: "web", text: "The service isn't answering. Reload the page in a minute." }));
   }, []);
   useEffect(() => {
-    document.title = TITLES[path] ? `${TITLES[path]} | Live Agent` : "Live Agent: call your own voice agent";
+    document.title = path in TITLES ? `${TITLES[path]} | Live Agent` : path !== "/" ? "Page not found | Live Agent" : "Live Agent: call your own voice agent";
   }, [path]);
 
   const start = async (request: Request) => {
@@ -94,6 +95,7 @@ export function App() {
   }
   if (path === "/setup") return <Setup options={options} />;
   if (path === "/how") return <How />;
+  if (path !== "/") return <NotFound />;
   return (
     <Start
       options={options}

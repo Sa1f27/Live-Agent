@@ -181,9 +181,9 @@ export function Start({ options, starting, error, number, onNumber, onBrowser, o
           <p className="max-w-[27rem] text-[1.0625rem] lg:shrink-0 leading-relaxed text-muted">
             {ready ? "Runs on your prompt and your LLM key." : "Your prompt, your LLM key, your phone line."}
             <span className="block">
-              Built by{" "}
-              <a href="https://huzaifah-dev.vercel.app" className="text-link text-ink">
-                Huzaifah
+              No key?{" "}
+              <a href="https://huzaifah-dev.vercel.app/voice" className="text-link text-ink">
+                Talk to Huzaifah's agent
               </a>
             </span>
           </p>

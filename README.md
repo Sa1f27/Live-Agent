@@ -3,6 +3,8 @@
 One voice agent, two ways to call it: in the browser over WebRTC, or on the phone over SIP. You write the prompt and
 bring an LLM key, and a phone line if it should call you. Every reply is timed.
 
+**[Open the site](https://live-agent-xi.vercel.app)**, or [talk to my own agent](https://huzaifah-dev.vercel.app/voice) without a key.
+
 ![The start page: call the agent in the browser or on your phone](docs/images/start.png)
 
 | Your setup | During a call | After a phone call |
