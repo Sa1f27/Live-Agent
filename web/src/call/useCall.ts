@@ -10,6 +10,8 @@ export type Line = { id: string; at: number; text: string; you: boolean };
 export type Stage = "end_of_turn" | "llm_first_token" | "tts_first_audio" | "model_first_audio";
 export type Reply = { ms: number; stages: Partial<Record<Stage, number>> };
 
+export type Step = { status: string; at: number };
+
 export const CALLER = "caller"; // the phone's identity in the room, set by the agent when it dials
 
 /** The person in the conversation: this browser's visitor, or whoever holds the phone. */
@@ -18,26 +20,29 @@ export function usePersonIdentity(channel: Channel) {
   return channel === "phone" ? CALLER : room.localParticipant.identity;
 }
 
-/** How the call is going: the agent's own status and, for a phone, the ringing the carrier reports. */
-export function useCallStatus(channel: Channel): string {
+/** How the call is going, step by step: the agent's own status and, for a phone, the ringing the carrier reports. */
+export function useCallStatus(channel: Channel): { steps: Step[]; carrier: string } {
   const room = useRoomContext();
-  const [status, setStatus] = useState(channel === "phone" ? "dialing" : "answered");
+  const [steps, setSteps] = useState<Step[]>(() => [{ status: channel === "phone" ? "dialing" : "answered", at: Date.now() }]);
+  const [carrier, setCarrier] = useState("");
   useEffect(() => {
     const read = () => {
       let next = "";
       for (const p of room.remoteParticipants.values()) {
         if (p.attributes["call.status"]) next = p.attributes["call.status"];
+        if (p.attributes["call.carrier"]) setCarrier(p.attributes["call.carrier"]);
       }
       const sip = room.remoteParticipants.get(CALLER)?.attributes["sip.callStatus"];
       if (next === "dialing" && sip === "ringing") next = "ringing";
-      if (next) setStatus(next); // keeps the last word when the agent has left
+      // The last step stays when the agent has left.
+      if (next) setSteps((prev) => (prev.at(-1)?.status === next ? prev : [...prev, { status: next, at: Date.now() }]));
     };
     read();
     const events = [RoomEvent.ParticipantAttributesChanged, RoomEvent.ParticipantConnected, RoomEvent.Connected] as const;
     events.forEach((e) => room.on(e, read));
     return () => events.forEach((e) => room.off(e, read));
   }, [room]);
-  return status;
+  return { steps, carrier };
 }
 
 /** Both voices as numbers, 20 times a second. On a phone call the page listens to the levels and stays silent. */

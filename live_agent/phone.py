@@ -22,6 +22,7 @@ from .store import Store
 HOUR, DAY = 3600, 86400
 CALLER = "caller"  # the phone's participant identity in the room
 STATUS = "call.status"  # the agent's attribute that the page follows
+CARRIER = "call.carrier"  # what the carrier answered when a call failed, like "486 Busy Here"
 
 # Premium-rate, shared-cost and similar ranges are where toll fraud lives.
 ORDINARY = {
@@ -34,8 +35,12 @@ ORDINARY = {
 
 class Status(StrEnum):
     DIALING = "dialing"  # the page reads ringing from the phone's own SIP status
-    ANSWERED = "answered"
+    ANSWERED = "answered"  # somebody or something picked up; who it is follows
+    PERSON = "person"
+    SCREENER = "screener"
     VOICEMAIL = "voicemail"
+    MENU = "menu"
+    RECORDING = "recording"  # an announcement such as "this number is switched off"
     BUSY = "busy"
     DECLINED = "declined"
     NO_ANSWER = "no-answer"
@@ -109,6 +114,12 @@ async def authorize(cfg: Settings, store: Store, raw: str, visitor: str, *, own_
     if not await store.hit("call:all", cfg.calls_per_day, DAY):
         raise Refused(429, "Today's calls are used up. Talk to the agent in the browser instead.")
     return number
+
+
+def carrier_answer(error: api.TwirpError) -> str | None:
+    """The SIP response of a failed dial. None if the carrier never sent one."""
+    code = getattr(error, "sip_status_code", None)
+    return f"{code} {getattr(error, 'sip_status', None) or ''}".strip() if code else None
 
 
 def failure(error: api.TwirpError, *, rang: bool) -> Status:

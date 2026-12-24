@@ -13,9 +13,14 @@ const BROWSER: Record<string, string> = { listening: "Listening", thinking: "Thi
 const PHONE: Record<string, [title: string, hint: string]> = {
   dialing: ["Calling", "The agent is getting ready before your phone rings."],
   ringing: ["Ringing", "Pick up and say hello."],
-  answered: ["On the phone", "Say hello. The agent waits for you to speak first."],
+  answered: ["Picked up", "Say hello. The agent listens first to hear who answered."],
+  person: ["On the phone", "A person answered. The agent is talking."],
+  screener: ["Call screener", "An assistant is asking who is calling. The agent answers it and waits for the person."],
   voicemail: ["Voicemail", "A voicemail answered. The agent is leaving a short message."],
+  menu: ["Phone menu", "An automatic menu answered. The agent is hanging up."],
+  recording: ["Not available", "A recording says the number can't be reached. The agent is hanging up."],
 };
+const CONNECTED = ["answered", "person", "screener", "voicemail", "menu", "recording"];
 const STAGES: Record<Stage, string> = {
   end_of_turn: "Knew you had finished",
   llm_first_token: "Model's first word",
@@ -37,11 +42,11 @@ function Trace({ channel, marks, ringing }: { channel: Channel; marks: Mark[]; r
   }, [samples, marks, ringing]);
   return (
     <div className="relative min-h-24 flex-1 short:min-h-16">
-      <canvas ref={canvas} className="absolute inset-0 size-full" role="img" aria-label="Both voices as they speak, the agent above the line and you below it" />
+      <canvas ref={canvas} className="absolute inset-0 size-full" role="img" aria-label="Both voices as they speak, the agent above the line and the person below it" />
       <span className="gutter absolute top-1 left-0 text-[0.875rem] font-medium text-voice">Agent</span>
       {!ringing && (
         <span className="gutter absolute top-1/2 left-0 mt-3 text-[0.875rem] font-medium text-pale short:mt-1">
-          <span className="-mx-1.5 rounded bg-stage px-1.5 py-0.5">You</span>
+          <span className="-mx-1.5 rounded bg-stage px-1.5 py-0.5">{channel === "phone" ? "Phone" : "You"}</span>
         </span>
       )}
     </div>
@@ -124,7 +129,8 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
   const room = useRoomContext();
   const connection = useConnectionState();
   const { state, agent } = useVoiceAssistant();
-  const phone = useCallStatus(channel);
+  const { steps, carrier } = useCallStatus(channel);
+  const phone = steps.at(-1)!.status;
   const { lines, type } = useTranscript(channel);
   const cards = useCards();
   const [marks] = useState<Mark[]>([]);
@@ -135,7 +141,7 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
   const [ending, setEnding] = useState(false);
   const [seconds, setSeconds] = useState(0);
 
-  const talking = channel === "web" ? Boolean(agent) : phone === "answered" || phone === "voicemail";
+  const talking = channel === "web" ? Boolean(agent) : CONNECTED.includes(phone);
   useEffect(() => {
     if (!talking) return;
     const started = Date.now();
@@ -145,7 +151,7 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
 
   // The end of the call: the room closed, the agent left, or it never came.
   const outcome = useRef<Outcome>(null!);
-  outcome.current = { status: phone, seconds, replies, lines, cards };
+  outcome.current = { status: phone, steps, carrier, seconds, replies, lines, cards };
   const over = useRef(false);
   const finish = useCallback(
     (status?: string) => {
@@ -273,12 +279,12 @@ function CallScreen({ channel, number, limit, onEnd }: Props) {
         </button>
       </footer>
 
-      {panel && <Transcript lines={lines} onClose={() => setPanel(null)} />}
+      {panel && <Transcript lines={lines} channel={channel} onClose={() => setPanel(null)} />}
     </div>
   );
 }
 
-function Transcript({ lines, onClose }: { lines: Line[]; onClose: () => void }) {
+function Transcript({ lines, channel, onClose }: { lines: Line[]; channel: Channel; onClose: () => void }) {
   const end = useRef<HTMLDivElement>(null);
   const close = useRef<HTMLButtonElement>(null);
   useEffect(() => close.current?.focus(), []);
@@ -296,7 +302,7 @@ function Transcript({ lines, onClose }: { lines: Line[]; onClose: () => void }) 
         </button>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-        {lines.length ? <Script lines={lines} /> : <p className="text-muted">Nothing has been said yet.</p>}
+        {lines.length ? <Script lines={lines} channel={channel} /> : <p className="text-muted">Nothing has been said yet.</p>}
         <div ref={end} />
       </div>
     </section>

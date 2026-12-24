@@ -4,7 +4,8 @@ LiveKit's SIP service dials it like any other trunk, so a test call uses the rea
 8 kHz) without a carrier or a bill. The last two digits of the number decide what happens:
 
     01 a person answers and talks      02 voicemail      03 busy      04 declined      05 nobody answers
-    06 someone answers, says nothing   07 a call screener
+    06 someone answers, says nothing   07 a call screener, and nobody after it
+    08 a phone menu      09 "this number is switched off"      10 a call screener, then the person
 
 It speaks G.711 u-law, plays the recordings in voices/ and saves what it heard to $RECORDINGS/<number>.wav.
 Standard library only.
@@ -32,6 +33,9 @@ ANSWERS: dict[str, list[str]] = {
     "02": ["voicemail"],
     "06": [],
     "07": ["screener"],
+    "08": ["menu"],
+    "09": ["unavailable"],
+    "10": ["screener", "hello", "goodbye"],
 }
 REFUSALS = {"03": "486 Busy Here", "04": "603 Decline"}
 

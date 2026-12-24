@@ -107,7 +107,7 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
           On your phone
         </h2>
         <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed text-dim">
-          Enter your number and your phone rings. Watch the call on this page while you talk.
+          Enter a number and the phone rings. The page shows who picked up: a person, a voicemail, a call screener or a phone menu. If nobody did, it says why.
         </p>
       </div>
       {/* Without a setup the button leads to it first, so the form must not insist on a number yet. */}
@@ -115,7 +115,7 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
         {error && <Notice>{error}</Notice>}
         <div>
           <label htmlFor="number" className="text-[0.9375rem] font-medium">
-            Your phone number
+            Phone number
           </label>
           <input
             id="number"
@@ -146,7 +146,7 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
         </div>
         <label className="flex items-start gap-3 text-[0.9375rem] leading-snug">
           <input type="checkbox" required checked={consent} disabled={disabled} onChange={(e) => setConsent(e.target.checked)} className="mt-px size-5 shrink-0 accent-voice" />
-          This is my number, and I want an AI voice agent to call it now.
+          This is my number, or its owner agreed to a call from an AI voice agent.
         </label>
         <button disabled={disabled} className="action w-full bg-pale text-ink sm:w-fit sm:min-w-56">
           <Phone className="size-5" /> {busy ? "Placing the call" : "Call me"}

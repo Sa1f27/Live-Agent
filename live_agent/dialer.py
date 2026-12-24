@@ -8,35 +8,64 @@ gets a hang-up. An unclear answer is treated as a person: hanging up on someone 
 
 import asyncio
 import logging
+from typing import Any
 
 from google.protobuf.duration_pb2 import Duration
 from livekit import api, rtc
-from livekit.agents import AgentSession, JobContext
+from livekit.agents import AgentSession, JobContext, inference, llm
 from livekit.agents.voice.amd import AMD, AMDCategory, AMDPredictionEvent, AMDReason
 
 from .assistant import background, phone_greeting, screener, voicemail
 from .config import Settings
 from .job import Job
 from .persona import Persona
-from .phone import CALLER, STATUS, Status, failure, masked
+from .phone import CALLER, CARRIER, STATUS, Status, carrier_answer, failure, masked
 
 log = logging.getLogger("live-agent")
 
+# What the page shows for each kind of answer
+PICKED_UP = {
+    AMDCategory.HUMAN: Status.PERSON,
+    AMDCategory.MACHINE_SCREENING: Status.SCREENER,
+    AMDCategory.MACHINE_VM: Status.VOICEMAIL,
+    AMDCategory.MACHINE_IVR: Status.MENU,
+    AMDCategory.MACHINE_UNAVAILABLE: Status.RECORDING,
+}
 HANG_UP = {AMDCategory.MACHINE_VM, AMDCategory.MACHINE_IVR, AMDCategory.MACHINE_UNAVAILABLE}
 
 
-async def report(ctx: JobContext, status: Status) -> None:
+HANDOVER = """After the agent has answered a call screener, the person may come on the line at any moment.
+Then a greeting ("Hello.", "Hi.", "Hey."), a yes, a name given as an answer ("Yeah, hi, this is Alex."), or a reply to
+what the agent said is that person: human, also when it ends in a period. Never wait and never machine-screening.
+It is still the screener only if it asks for a name or a reason again, asks to hold, or says it is checking."""
+
+
+class Detector(inference.LLM):
+    """Decides who picked up. LiveKit's instructions take the "Hello." of a person after a screener for the screener,
+    who would then hear the agent introduce itself again and again, so one rule is added to them."""
+
+    def chat(self, *, chat_ctx: llm.ChatContext, **options: Any) -> inference.LLMStream:
+        messages = [item for item in chat_ctx.items if item.type == "message"]
+        # Only once the agent has spoken: before that it would turn the "Hi." of a voicemail into a person.
+        if any(m.role == "assistant" for m in messages):
+            chat_ctx = chat_ctx.copy()
+            rules = sum(m.role == "system" for m in messages)
+            chat_ctx.items.insert(rules, llm.ChatMessage(role="system", content=[HANDOVER]))
+        return super().chat(chat_ctx=chat_ctx, **options)
+
+
+async def report(ctx: JobContext, status: Status, carrier: str | None = None) -> None:
     """Shows the call's status on the page that asked for it. The call never fails over a page that isn't there."""
     try:
-        await ctx.room.local_participant.set_attributes({STATUS: status})
+        await ctx.room.local_participant.set_attributes({STATUS: status, CARRIER: carrier or ""})
     except Exception as exc:
         log.info("status %s not reported: %s", status, exc)
 
 
-async def hang_up(ctx: JobContext, status: Status | None = None) -> None:
+async def hang_up(ctx: JobContext, status: Status | None = None, carrier: str | None = None) -> None:
     """Ends the call for everyone: deleting the room is what hangs up the phone."""
     if status:
-        await report(ctx, status)
+        await report(ctx, status, carrier)
     await asyncio.sleep(0.5)  # time for the page to receive the reason
     await ctx.delete_room()
 
@@ -71,7 +100,7 @@ async def dial(ctx: JobContext, cfg: Settings, session: AgentSession, job: Job, 
         session,
         # Always the same quick model on LiveKit Inference: the answer has to come within two seconds, and a visitor's
         # own LLM may be too slow for that.
-        llm=cfg.cascade_llm,
+        llm=Detector(model=cfg.cascade_llm),
         participant_identity=CALLER,
         screening_instructions=screener(persona),
         voicemail_instructions=voicemail(persona),
@@ -79,11 +108,17 @@ async def dial(ctx: JobContext, cfg: Settings, session: AgentSession, job: Job, 
         idle_timeout=4.0,  # someone who picks up and says nothing is greeted after this long
     )
 
+    shown: Status | None = None
+
     @detector.on("amd_prediction")
     def _on_prediction(ev: AMDPredictionEvent) -> None:
         log.info("answered by: %s (%s)", ev.category.value, ev.reason.value)
-        if ev.category == AMDCategory.MACHINE_VM:
-            background(report(ctx, Status.VOICEMAIL))
+        nonlocal shown
+        status = PICKED_UP.get(ev.category)
+        # A voicemail box often ends with a menu or a goodbye. It is still a voicemail.
+        if status and status != shown and (shown != Status.VOICEMAIL or status == Status.PERSON):
+            shown = status
+            background(report(ctx, status))
 
     rang = asyncio.Event()
 
@@ -98,7 +133,7 @@ async def dial(ctx: JobContext, cfg: Settings, session: AgentSession, job: Job, 
         except api.TwirpError as exc:
             status = failure(exc, rang=rang.is_set())
             log.info("call to %s: %s (%s)", who, status, exc)
-            await hang_up(ctx, status)
+            await hang_up(ctx, status, carrier_answer(exc))
             return False
 
         log.info("call to %s answered", who)

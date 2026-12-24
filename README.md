@@ -14,7 +14,9 @@ bring an LLM key, and a phone line if it should call you. Every reply is timed.
 - **Calls your phone.** Enter a number, and the agent dials it through a SIP trunk. The page follows the call live:
   ringing, answered, both voices, the transcript, and why it ended.
 - **Knows who picked up.** A person gets the conversation. A voicemail gets one short message. A call screener is told
-  who is calling. A phone menu gets a hang-up.
+  who is calling. A phone menu or a "this number is switched off" recording gets a hang-up.
+- **Says why a call failed.** The page ends with the steps of the call in seconds, who or what picked up, and the
+  carrier's own answer, like `486 Busy Here`.
 - **Talks in the browser.** Two engines to choose from: Gemini Live, one speech-to-speech model, or a cascade of
   Deepgram, an LLM and Cartesia.
 - **Runs on your setup.** Your prompt, your LLM key and your SIP line, entered on one page. The key is checked before the
@@ -128,7 +130,7 @@ uv run pytest tests/test_agent.py              # behaviour: an LLM judges what t
 ```
 
 **Real calls without a carrier.** `tests/phone/phone.py` is a small SIP phone. It picks up, talks, stays silent, plays a
-voicemail, is busy or declines, depending on the number. `scripts/check_calls.py` places real SIP calls to it and
+voicemail or a phone menu, is busy or declines, depending on the number. `scripts/check_calls.py` places real SIP calls to it and
 prints what the page would show:
 
 ```bash

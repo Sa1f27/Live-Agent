@@ -14,7 +14,7 @@ from pydantic import SecretStr
 
 from live_agent import job as jobs
 from live_agent import providers, server
-from live_agent.config import Settings
+from live_agent.config import Settings, settings
 from live_agent.job import Job, Line, pack, unpack
 from live_agent.persona import host_persona
 from live_agent.providers import PROVIDERS, Model, Rejected
@@ -87,13 +87,13 @@ def test_a_browser_token_joins_one_fresh_room_and_brings_the_agent(site):
     c = claims(data["token"])
     assert c["video"]["room"] == data["room"] and c["video"]["roomJoin"] is True
     assert "roomAdmin" not in c["video"] and "roomCreate" not in c["video"]
-    assert c["roomConfig"]["agents"] == [{"agentName": "huzaifah", "metadata": '{"engine": "cascade"}'}]
+    assert c["roomConfig"]["agents"] == [{"agentName": settings().agent_name, "metadata": '{"engine": "cascade"}'}]
     assert c["exp"] - c["nbf"] <= 600
 
 
 def test_a_session_needs_no_body_with_open_access(site):
     c = claims(site().post("/api/session").json()["token"])
-    assert c["roomConfig"]["agents"] == [{"agentName": "huzaifah"}]
+    assert c["roomConfig"]["agents"] == [{"agentName": settings().agent_name}]
 
 
 def test_sessions_are_limited_per_visitor(site):

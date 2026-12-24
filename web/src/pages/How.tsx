@@ -25,10 +25,11 @@ const PATHS = [
 const ANSWERS = [
   ["A person", "Says who it is and why it is calling, then talks."],
   ["A voicemail", "Leaves one short message and hangs up."],
-  ["A call screener", "Says who is calling and waits for you."],
+  ["A call screener", "Says who is calling and waits for the person."],
   ["A phone menu", "Hangs up."],
+  ["\"This number is switched off\"", "Hangs up."],
   ["Nobody speaks", "Says hello after a few seconds."],
-  ["Busy, declined, no answer", "Shows the reason on the page. It never calls back by itself."],
+  ["Busy, declined, no answer", "It never calls back by itself."],
 ] as const;
 
 // One reply from a real test call, in ms: the line `person` prints in scripts/check_calls.py.

@@ -16,7 +16,7 @@ import time
 from fastapi.testclient import TestClient
 from livekit import rtc
 
-from live_agent.phone import STATUS
+from live_agent.phone import CARRIER, STATUS
 from live_agent.server import app
 
 CASES = {
@@ -27,6 +27,9 @@ CASES = {
     "no-answer": "05",
     "silent": "06",
     "screener": "07",
+    "menu": "08",
+    "switched-off": "09",
+    "screened-person": "10",
     "cancel": "05",
     "no-carrier": "01",
 }
@@ -37,7 +40,7 @@ async def check(case: str, client: TestClient, index: int, limit: float) -> None
     started = time.monotonic()
 
     def show(what: str) -> None:
-        print(f"{case:>10} {time.monotonic() - started:5.1f}s  {what}", flush=True)
+        print(f"{case:>15} {time.monotonic() - started:5.1f}s  {what}", flush=True)
 
     line = LINE | {"host": "phone.test:5099"} if case == "no-carrier" else LINE
     number = f"+4915123{index:02d}45{CASES[case]}"
@@ -48,8 +51,8 @@ async def check(case: str, client: TestClient, index: int, limit: float) -> None
 
     @room.on("participant_attributes_changed")
     def _attributes(changed: dict[str, str], participant: rtc.Participant) -> None:
-        for name in (STATUS, "sip.callStatus"):
-            if name in changed:
+        for name in (STATUS, CARRIER, "sip.callStatus"):
+            if changed.get(name):
                 show(f"{name} = {changed[name]}")
 
     @room.on("data_received")

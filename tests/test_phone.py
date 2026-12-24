@@ -7,7 +7,16 @@ from pydantic import SecretStr
 
 from live_agent.config import Settings
 from live_agent.job import Line
-from live_agent.phone import Refused, Status, authorize, check_line, failure, number_key, parse_number
+from live_agent.phone import (
+    Refused,
+    Status,
+    authorize,
+    carrier_answer,
+    check_line,
+    failure,
+    number_key,
+    parse_number,
+)
 from live_agent.store import MemoryStore
 
 NUMBER = "+4915123456789"
@@ -91,6 +100,14 @@ async def test_do_not_call_covers_every_line_and_stores_no_number():
 def test_the_carriers_answer_becomes_a_status(code, status):
     error = SipCallError("failed_precondition", "", status=412, metadata={"sip_status_code": str(code)})
     assert failure(error, rang=True) == status
+
+
+def test_the_page_can_show_what_the_carrier_answered():
+    busy = SipCallError(
+        "unavailable", "busy", status=503, metadata={"sip_status_code": "486", "sip_status": "Busy Here"}
+    )
+    assert carrier_answer(busy) == "486 Busy Here"
+    assert carrier_answer(api.TwirpError("canceled", "sip request timed out", status=408)) is None
 
 
 def test_silence_means_nobody_picked_up_only_if_the_phone_rang():
