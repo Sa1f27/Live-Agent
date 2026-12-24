@@ -1,72 +1,111 @@
 @import "tailwindcss";
 @import "@fontsource-variable/onest";
 
-/* A quiet light room with one live colour: signal pink belongs to the voice and the one action that matters. */
+/* A call, not a chat. Pink is the agent's voice and nothing else speaks in it; the visitor's voice is pale. */
 @theme static {
   --font-sans: "Onest Variable", ui-sans-serif, system-ui, sans-serif;
 
-  --color-bg: #f6f5f8;
+  --color-paper: #f6f5f8;
   --color-surface: #ffffff;
-  --color-sunk: #f0eef3;
+  --color-sunk: #eceaf0;
   --color-ink: #17131c;
-  --color-muted: #6b6474;
-  --color-faint: #a39cab;
-  --color-line: #e8e4ec;
-  --color-pink: #e4237a;
-  --color-pink-soft: #fde8f1;
+  --color-muted: #625b6b;
+  --color-line: #dcd7e2;
+  --color-pink: #d91a6e;
+
+  /* On the dark stage */
+  --color-stage: #17131c;
+  --color-lift: #241e2b;
+  --color-seam: #3a3243;
+  --color-pale: #f4f1f7;
+  --color-dim: #aba2b6;
+  --color-voice: #ff4f9a;
+}
+
+/* A phone on its side. */
+@custom-variant short (@media (max-height: 30rem));
+/* Two columns for reading: not on a screen standing upright, however many pixels it has. */
+@custom-variant wide (@media (min-width: 64rem) and (min-aspect-ratio: 1/1));
+/* Room for the project beside the call: wide screens, and phones on their side. A tall screen stacks them. */
+@custom-variant side {
+  @media ((min-width: 64rem) and (min-aspect-ratio: 1/1)) or ((min-width: 40rem) and (max-height: 30rem)) {
+    @slot;
+  }
 }
 
 @layer base {
+  /* Every size is in rem, so the page grows with a large monitor and stays put on a phone. */
   html {
     color-scheme: light;
+    font-size: clamp(100%, min(1.06vw, 1.85svh), 225%);
+  }
+  /* A tablet or a monitor standing upright is read from as far away as a wide one. */
+  @media (min-width: 48rem) and (max-aspect-ratio: 1/1) {
+    html {
+      font-size: clamp(100%, 2.1vw, 225%);
+    }
   }
   body {
-    @apply bg-bg font-sans text-ink antialiased;
-    font-feature-settings: "tnum";
+    @apply bg-paper font-sans text-ink antialiased;
+  }
+  button,
+  select,
+  label {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
   }
   :focus-visible {
-    outline: 2px solid var(--color-ink);
+    outline: 2px solid currentColor;
     outline-offset: 3px;
   }
   ::selection {
-    background: var(--color-pink-soft);
+    background: var(--color-pink);
+    color: white;
   }
 }
 
-/* The agent's voice: pink bars that rise with its audio; quieter while it listens or thinks. */
-.voice-bars {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  height: 100%;
+@utility display {
+  font-weight: 650;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
 }
-.voice-bars > span {
-  width: 14px;
-  min-height: 14px;
-  border-radius: 999px;
-  background: var(--color-line);
-  transition: background-color 200ms ease, height 90ms linear;
+@utility gutter {
+  padding-inline: clamp(1.25rem, 4vw, 3.5rem);
 }
-.voice-bars > span[data-lk-highlighted="true"] {
-  background: var(--color-pink);
+@utility field {
+  @apply h-12 w-full min-w-0 rounded-lg border border-line bg-surface px-3.5 text-[1rem] text-ink outline-none placeholder:text-muted/70 focus:border-ink;
 }
-.voice-bars[data-lk-va-state="thinking"] > span {
-  background: color-mix(in srgb, var(--color-pink) 35%, var(--color-line));
+@utility action {
+  @apply inline-flex h-14 items-center justify-center gap-2.5 rounded-lg px-6 text-[1.0625rem] font-semibold transition-opacity hover:opacity-90 disabled:opacity-45;
+}
+@utility text-link {
+  @apply font-medium underline decoration-1 underline-offset-4 hover:decoration-2;
 }
 
-/* One entrance per new thing on screen: a card arriving, a line of transcript. */
+/* One bar of the voice drawn on the start page: a slow swell, never in step with its neighbours. */
+@keyframes swell {
+  50% {
+    transform: scaleY(0.45);
+  }
+}
+.swell {
+  animation: swell 2.6s ease-in-out infinite;
+}
+
 @keyframes arrive {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(0.5rem);
   }
 }
 .arrive {
-  animation: arrive 320ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: arrive 300ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
 @media (prefers-reduced-motion: reduce) {
-  .arrive {
+  .arrive,
+  .swell {
     animation: none;
   }
 }

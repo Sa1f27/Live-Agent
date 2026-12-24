@@ -1,10 +1,10 @@
 """Settings from the environment (and a .env file in development). Secrets are SecretStr so they never print."""
 
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import SecretStr
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic import SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -14,10 +14,13 @@ class Settings(BaseSettings):
     livekit_url: str = "ws://localhost:7880"
     livekit_api_key: str = "devkey"
     livekit_api_secret: SecretStr = SecretStr("secret")
+    # The address browsers use, when it differs from the one above (LiveKit in Docker). Empty: the same.
+    public_livekit_url: str = ""
     agent_name: str = "huzaifah"
 
-    # Which engine answers: one speech-to-speech model; speech-to-text, an LLM and text-to-speech; or the LLM alone
-    # over typed text (no voice keys needed, for development and for checking answers in the browser).
+    # Which engine answers in the browser unless the visitor picks one: a single speech-to-speech model; speech-to-text,
+    # an LLM and text-to-speech; or the LLM alone over typed text (no voice keys needed, for development and for
+    # checking answers). Phone calls always run the cascade.
     engine: Literal["realtime", "cascade", "text"] = "realtime"
 
     # Realtime engine: Gemini Live.
@@ -25,9 +28,10 @@ class Settings(BaseSettings):
     realtime_model: str = "gemini-3.8-live"
     realtime_voice: str = "Enceladus"
 
-    # Cascade engine. STT and TTS are LiveKit Inference descriptors (billed through LiveKit Cloud); the LLM is any
-    # OpenAI-compatible endpoint, DeepSeek by default.
+    # Cascade engine. All three stages run on LiveKit Inference, billed through LiveKit Cloud, so its key pair is the
+    # only one needed. LLM_API_KEY moves the LLM to any OpenAI-compatible endpoint instead.
     cascade_stt: str = "deepgram/nova-3"
+    cascade_llm: str = "openai/gpt-4.1-mini"  # its first word comes twice as fast as gpt-4.1's
     cascade_tts: str = "cartesia/sonic-3"
     llm_base_url: str = "https://api.deepseek.com"
     llm_model: str = "deepseek-chat"
@@ -41,8 +45,49 @@ class Settings(BaseSettings):
     summary_to: str = "huzaif027@gmail.com"
     summary_from: str = "Live Agent <onboarding@resend.dev>"
 
-    # Token service: new conversations per visitor (IP) per hour.
+    # Web service: new conversations per visitor (IP) per hour, and how many proxies in front of it to trust when
+    # reading that IP. 0 ignores X-Forwarded-For, which a visitor could otherwise forge to get past the limits.
     sessions_per_hour: int = 6
+    trusted_proxies: int = 0
+
+    # A random secret, the same for the web service and the worker. Seals phone numbers and visitors' own details on
+    # their way to the agent, and hashes numbers before they are counted.
+    seal_key: SecretStr | None = None
+
+    # The shared phone line: visitors are called on my number. Off until the outbound trunk (scripts/create_trunk.py
+    # prints its id), Redis for the limits and SEAL_KEY are all set.
+    sip_trunk_id: str | None = None
+    redis_url: SecretStr | None = None
+    # Visitors may bring their own SIP line and model keys for one conversation. Needs SEAL_KEY only.
+    allow_own_line: bool = True
+    phone_countries: Annotated[list[str], NoDecode] = ["DE", "GB", "IN", "US"]
+    ring_seconds: int = 30
+    calls_per_visitor_hour: int = 3
+    calls_per_number_day: int = 2
+    calls_per_day: int = 30
+    calls_at_once: int = 2
+
+    @field_validator("phone_countries", mode="before")
+    @classmethod
+    def _split(cls, value: object) -> object:
+        return [c.strip().upper() for c in value.split(",") if c.strip()] if isinstance(value, str) else value
+
+    @field_validator("sip_trunk_id", "redis_url", "seal_key", mode="before")
+    @classmethod
+    def _blank_is_unset(cls, value: object) -> object:
+        return value or None
+
+    @property
+    def browser_url(self) -> str:
+        return self.public_livekit_url or self.livekit_url
+
+    @property
+    def shared_line(self) -> bool:
+        return bool(self.sip_trunk_id and self.redis_url and self.seal_key)
+
+    @property
+    def own_line(self) -> bool:
+        return bool(self.allow_own_line and self.seal_key)
 
 
 @lru_cache

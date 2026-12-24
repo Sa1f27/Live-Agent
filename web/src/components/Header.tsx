@@ -1,18 +1,31 @@
-const PORTFOLIO = "https://huzaifah-dev.vercel.app";
-const CODE = "https://github.com/Sa1f27/Live-Agent";
+import { Link, usePath } from "../router";
 
-export function Header() {
+const PAGES = [
+  ["/", "Talk"],
+  ["/line", "Your own line"],
+  ["/how", "How it works"],
+] as const;
+
+export function Header({ onNavigate }: { onNavigate?: () => void }) {
+  const path = usePath();
   return (
-    <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-5 py-5 sm:px-8">
-      <a href={PORTFOLIO} className="flex items-center gap-2.5 font-semibold tracking-tight">
-        <img src="/favicon.svg" alt="" className="size-7" />
-        Huzaifah
+    <header className="gutter flex min-h-16 flex-wrap items-center justify-between gap-x-8 gap-y-1 py-2">
+      <a href="https://huzaifah-dev.vercel.app" className="flex items-center gap-2.5 text-[1.125rem] font-semibold tracking-tight">
+        <img src="/favicon.svg" alt="" className="size-7" /> Huzaifah
       </a>
-      <nav className="flex items-center gap-5 text-[15px] text-muted">
-        <a href={PORTFOLIO} className="transition-colors hover:text-ink">
-          Portfolio
-        </a>
-        <a href={CODE} className="transition-colors hover:text-ink">
+      <nav aria-label="Main" className="-mx-2 flex flex-wrap text-[0.9375rem] font-medium">
+        {PAGES.map(([href, label]) => (
+          <Link
+            key={href}
+            href={href}
+            onClick={onNavigate}
+            aria-current={path === href ? "page" : undefined}
+            className="flex h-11 items-center px-2 text-muted underline-offset-8 hover:text-ink aria-[current]:text-ink aria-[current]:underline sm:px-3"
+          >
+            {label}
+          </Link>
+        ))}
+        <a href="https://github.com/Sa1f27/Live-Agent" target="_blank" rel="noreferrer" className="flex h-11 items-center px-2 text-muted hover:text-ink sm:px-3">
           Code
         </a>
       </nav>

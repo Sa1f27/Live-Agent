@@ -1,0 +1,67 @@
+# Everything on one machine: LiveKit, its SIP service, Redis, the web service and the agent.
+#
+#   docker compose up --build                      the whole project on http://localhost:8020
+#   docker compose --profile test up -d phone      adds a test phone, so calls work without a carrier
+#
+# NODE_IP is this machine's address on the network (ipconfig / ip addr). The browser and the containers both have to
+# reach LiveKit's audio on it. Ports are chosen not to clash with a Redis or a web app already running here.
+
+x-livekit-keys: &livekit
+  LIVEKIT_URL: ws://livekit:7880
+  LIVEKIT_API_KEY: &key devkey
+  LIVEKIT_API_SECRET: &secret local-development-secret-not-for-production
+
+services:
+  redis:
+    image: redis:7-alpine
+
+  livekit:
+    image: livekit/livekit-server:v1.9.4
+    command: --node-ip ${NODE_IP:?set NODE_IP to this machine's network address}
+    environment:
+      LIVEKIT_CONFIG: |
+        port: 7880
+        redis: { address: "redis:6379" }
+        rtc: { tcp_port: 7881, udp_port: 7882 }
+        keys: { devkey: local-development-secret-not-for-production }
+    ports: ["7880:7880", "7881:7881", "7882:7882/udp"]
+    depends_on: [redis]
+
+  sip:
+    image: livekit/sip:v1.30.0
+    environment:
+      SIP_CONFIG_BODY: |
+        api_key: devkey
+        api_secret: local-development-secret-not-for-production
+        ws_url: ws://livekit:7880
+        redis: { address: "redis:6379" }
+        sip_port: 5060
+        rtp_port: 10000-10100
+        use_external_ip: false
+        logging: { level: info }
+    depends_on: [livekit]
+
+  web:
+    build: { context: ., target: web }
+    env_file: [{ path: .env, required: false }]
+    environment:
+      <<: *livekit
+      REDIS_URL: redis://redis:6379
+      PUBLIC_LIVEKIT_URL: ws://${NODE_IP}:7880
+    ports: ["8020:8020"]
+    depends_on: [livekit, redis]
+
+  agent:
+    build: { context: ., target: agent }
+    env_file: [{ path: .env, required: false }]
+    environment:
+      <<: *livekit
+      REDIS_URL: redis://redis:6379
+    depends_on: [livekit, redis]
+
+  phone:
+    profiles: [test]
+    image: python:3.13-slim
+    command: python -u /phone/phone.py
+    volumes: ["./tests/phone:/phone:ro", "./tests/phone/recordings:/recordings"]
+    networks: { default: { aliases: [phone.test] } }

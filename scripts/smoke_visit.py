@@ -1,6 +1,6 @@
 """Joins a room as a visitor with a token from the web service and reports what the agent does.
 
-Usage: uv run python scripts/smoke_visit.py [seconds]
+Usage: uv run python -m scripts.smoke_visit [seconds]
 Checks the plumbing (token, dispatch, the agent joining, data and RPC) without a browser or a microphone.
 """
 

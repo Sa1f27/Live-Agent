@@ -4,7 +4,7 @@ It joins the newest visit room as an agent participant and plays a scripted exch
 synthetic voice so the bars move, transcript lines on the lk.transcription topic, one show_project RPC and the
 latency events the real worker publishes. Stop the real worker first, so only one agent joins.
 
-Usage: uv run python scripts/stand_in_agent.py
+Usage: uv run python -m scripts.stand_in_agent
 """
 
 import asyncio

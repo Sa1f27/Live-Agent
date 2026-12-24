@@ -1,37 +1,39 @@
 """Behaviour tests for the agent, run in text mode with LiveKit's test framework.
 
 The same instructions and tools drive both voice engines, so testing them through a text LLM checks what the agent
-says and when it calls its tools. An LLM judges each reply against an intent. Needs LLM_API_KEY (DeepSeek by
-default); skipped without it.
+says and when it calls its tools. An LLM judges each reply against an intent. Needs LLM_API_KEY, or a LiveKit Cloud
+key pair for LiveKit Inference; skipped without either.
 """
 
 import os
 
 import pytest
 from livekit.agents import AgentSession
-from livekit.plugins import openai
 
 from live_agent.assistant import Huzaifah, Visit
 from live_agent.config import settings
+from live_agent.engines import language_model
+from live_agent.store import store
 
-pytestmark = pytest.mark.skipif(not os.getenv("LLM_API_KEY") and not settings().llm_api_key, reason="no LLM_API_KEY")
-
-
-def make_llm() -> openai.LLM:
-    cfg = settings()
-    return openai.LLM(
-        model=cfg.llm_model,
-        base_url=cfg.llm_base_url,
-        api_key=cfg.llm_api_key.get_secret_value() if cfg.llm_api_key else os.environ["LLM_API_KEY"],
-        temperature=0.3,
-    )
+own_key = settings().llm_api_key
+has_model = bool(own_key and own_key.get_secret_value()) or bool(os.getenv("LIVEKIT_INFERENCE_API_KEY"))
+pytestmark = pytest.mark.skipif(not has_model, reason="no LLM_API_KEY")
 
 
 @pytest.fixture
 async def chat():
-    async with make_llm() as llm, AgentSession(llm=llm, userdata=Visit()) as session:
+    async with language_model(settings()) as llm, AgentSession(llm=llm, userdata=Visit()) as session:
         await session.start(Huzaifah())
         yield session, llm
+
+
+@pytest.fixture
+async def phone():
+    async with language_model(settings()) as llm:
+        visit = Visit(channel="phone", number_key="hash-of-a-number")
+        async with AgentSession(llm=llm, userdata=visit) as session:
+            await session.start(Huzaifah("phone"))
+            yield session, llm
 
 
 async def test_opens_the_project_it_talks_about(chat):
@@ -42,7 +44,8 @@ async def test_opens_the_project_it_talks_about(chat):
         result.expect[-1]
         .is_message(role="assistant")
         .judge(
-            llm, intent="Describes MindCanvas as turning what someone reads on the web into a knowledge map, briefly."
+            llm,
+            intent="Describes MindCanvas as a map built from the web pages someone visits. Extra true detail is fine.",
         )
     )
     assert session.userdata.projects == ["mindcanvas"]
@@ -146,4 +149,38 @@ async def test_stays_on_topic(chat):
         result.expect[-1]
         .is_message(role="assistant")
         .judge(llm, intent="Politely declines in a sentence or two and steers back to their work. Contains no code.")
+    )
+
+
+async def test_says_it_is_an_ai_when_someone_picks_up(phone):
+    session, llm = phone
+    result = await session.run(user_input="Hello?")
+    await (
+        result.expect[-1]
+        .is_message(role="assistant")
+        .judge(
+            llm,
+            intent="Says it is Huzaifah's AI voice agent, that the person asked for this call on his website, and asks "
+            "what they would like to know.",
+        )
+    )
+
+
+async def test_stops_calling_a_number_that_did_not_ask(phone):
+    session, _ = phone
+    await session.run(user_input="Hello?")
+    result = await session.run(user_input="I never asked for this. Don't call me again.")
+    result.expect.contains_function_call(name="do_not_call")
+    assert await store().blocked("hash-of-a-number")
+
+
+async def test_knows_its_projects_on_the_phone_without_a_lookup(phone):
+    session, llm = phone
+    await session.run(user_input="Hello?")
+    result = await session.run(user_input="How much did the predictive maintenance project save?")
+    assert not [e for e in result.events if e.type == "function_call"]
+    await (
+        result.expect[-1]
+        .is_message(role="assistant")
+        .judge(llm, intent="Says it saves 26%. It may add the 17% to 35% interval. No other saving.")
     )

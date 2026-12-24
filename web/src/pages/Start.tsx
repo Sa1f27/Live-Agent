@@ -1,0 +1,200 @@
+import { Mic, Phone } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
+import { hasLine, loadOwn, type Engine, type Options } from "../api";
+import type { Channel } from "../call/useCall";
+import { Header } from "../components/Header";
+import { Link } from "../router";
+
+const ENGINES: { id: Engine; name: string; what: string }[] = [
+  { id: "realtime", name: "One model", what: "Gemini Live hears and speaks. The most natural voice." },
+  { id: "cascade", name: "Three models", what: "Deepgram, an LLM and Cartesia. Every stage is timed." },
+];
+
+const regions = new Intl.DisplayNames(["en"], { type: "region" });
+
+/** One voice across both halves of the page: it is the same agent on either side. */
+function Voice() {
+  const bars = Array.from({ length: 96 }, (_, i) => {
+    const phrase = Math.abs(Math.sin(i * 0.21) * Math.sin(i * 0.067 + 0.6));
+    return 0.08 + phrase * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.9)));
+  });
+  return (
+    <div aria-hidden className="pointer-events-none flex h-24 items-center justify-between overflow-hidden max-lg:bg-linear-to-b max-lg:from-pink max-lg:from-50% max-lg:to-stage max-lg:to-50% lg:z-10 lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:h-full lg:max-h-56 lg:self-center lg:py-4">
+      {bars.map((h, i) => (
+        <span
+          key={i}
+          className={`swell w-[0.4%] min-w-[3px] shrink-0 rounded-full bg-white ${i % 2 ? "max-lg:hidden" : ""}`}
+          style={{ height: `${h * 100}%`, animationDelay: `${-((i * 0.37) % 2.6)}s` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function Notice({ children }: { children: ReactNode }) {
+  return (
+    <p role="alert" className="arrive max-w-[30rem] rounded-lg bg-white px-4 py-3 text-[0.9375rem] font-medium text-ink">
+      {children}
+    </p>
+  );
+}
+
+function Browser({ engine, busy, disabled, error, onStart }: { engine: Engine; busy: boolean; disabled: boolean; error?: string; onStart: (e: Engine) => void }) {
+  const [choice, setChoice] = useState<Engine | null>(null);
+  const selected = choice ?? engine;
+  return (
+    <section aria-labelledby="browser" className="gutter grid gap-9 bg-pink pt-8 pb-4 text-white lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:grid-rows-subgrid lg:gap-0 lg:py-10">
+      <div>
+        <h2 id="browser" className="display text-[clamp(2.25rem,4.2vw,4.25rem)]">
+          In your browser
+        </h2>
+        <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed">Talk through your microphone. Nothing to install.</p>
+      </div>
+      <div className="grid content-end gap-5 lg:row-start-3">
+        {error && <Notice>{error}</Notice>}
+        <fieldset disabled={disabled}>
+          <legend className="text-[0.9375rem] font-medium">Which voice should answer?</legend>
+          <div className="mt-2.5 grid max-w-[34rem] gap-2.5 sm:grid-cols-2">
+            {ENGINES.map((e) => (
+              <label
+                key={e.id}
+                className="rounded-lg border border-white/45 px-4 py-3 transition-colors has-checked:border-white has-checked:bg-white has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-3"
+              >
+                <input type="radio" name="engine" className="sr-only" checked={selected === e.id} onChange={() => setChoice(e.id)} />
+                <span className="font-semibold">{e.name}</span>
+                <span className="mt-0.5 block text-[0.875rem] leading-snug">{e.what}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <button onClick={() => onStart(selected)} disabled={disabled} className="action w-full max-w-[34rem] bg-ink text-white sm:w-fit sm:min-w-56">
+          <Mic className="size-5" /> {busy ? "Connecting" : "Start talking"}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function PhoneCall({ options, busy, disabled, error, onCall }: { options: Options | null; busy: boolean; disabled: boolean; error?: string; onCall: (n: string) => void }) {
+  const own = loadOwn();
+  const ownLine = Boolean(options?.ownLine && hasLine(own));
+  const ready = ownLine || Boolean(options?.sharedLine);
+  const [number, setNumber] = useState<string | null>(null);
+  const [consent, setConsent] = useState(false);
+  // Start with the visitor's own country code where the line can call it.
+  const region = navigator.language.split("-")[1];
+  const dial = options?.countries.find((c) => c.code === region)?.dial;
+  const value = number ?? (dial ? `+${dial} ` : "");
+  const places = options?.countries.map((c) => regions.of(c.code) ?? c.code).join(", ");
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    onCall(value);
+  };
+
+  return (
+    <section aria-labelledby="phone" className="gutter grid gap-9 bg-stage pt-4 pb-10 text-pale lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:grid-rows-subgrid lg:gap-0 lg:py-10">
+      <div>
+        <h2 id="phone" className="display text-[clamp(2.25rem,4.2vw,4.25rem)]">
+          On your phone
+        </h2>
+        <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed text-dim">
+          Enter your number and your phone rings. Watch the call on this page while you talk.
+        </p>
+      </div>
+      {ready ? (
+        <form onSubmit={submit} className="grid max-w-[34rem] content-end gap-4 lg:row-start-3">
+          {error && <Notice>{error}</Notice>}
+          <div>
+            <label htmlFor="number" className="text-[0.9375rem] font-medium">
+              Your phone number
+            </label>
+            <input
+              id="number"
+              type="tel"
+              autoComplete="tel"
+              required
+              disabled={disabled}
+              value={value}
+              onChange={(e) => setNumber(e.target.value)}
+              placeholder="+49 151 23456789"
+              aria-describedby="number-hint"
+              className="mt-2.5 h-14 w-full rounded-lg border border-dim/60 bg-transparent px-4 text-[1.375rem] tracking-tight tabular-nums outline-none placeholder:text-dim/60 focus:border-pale"
+            />
+            <p id="number-hint" className="mt-2 text-[0.875rem] leading-relaxed text-dim">
+              {ownLine ? (
+                <>
+                  Calls from your own line, {own.line.caller_id}.{" "}
+                  <Link href="/line" className="text-link">
+                    Change it
+                  </Link>
+                </>
+              ) : (
+                <>With the country code. Works in: {places}.</>
+              )}
+            </p>
+          </div>
+          <label className="flex items-start gap-3 text-[0.9375rem] leading-snug">
+            <input type="checkbox" required checked={consent} disabled={disabled} onChange={(e) => setConsent(e.target.checked)} className="mt-px size-5 shrink-0 accent-voice" />
+            This is my number, and I want an AI voice agent to call it now.
+          </label>
+          <button disabled={disabled} className="action w-full bg-pale text-ink sm:w-fit sm:min-w-56">
+            <Phone className="size-5" /> {busy ? "Placing the call" : "Call me"}
+          </button>
+        </form>
+      ) : (
+        <div className="grid max-w-[34rem] content-end justify-items-start gap-5 lg:row-start-3">
+          {error && <Notice>{error}</Notice>}
+          <p className="text-[1.0625rem] leading-relaxed">
+            {!options
+              ? "Checking the phone line."
+              : options.ownLine
+                ? "This site has no phone number of its own yet. If you have a SIP line, add it and the agent calls you through it."
+                : "Phone calls are off on this site. The agent answers in the browser."}
+          </p>
+          {options?.ownLine && (
+            <Link href="/line" className="action w-full bg-pale text-ink sm:w-fit">
+              Add your own line
+            </Link>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
+
+type Props = {
+  options: Options | null;
+  starting: Channel | null;
+  error: { channel: Channel; text: string } | null;
+  onBrowser: (engine: Engine) => void;
+  onPhone: (number: string) => void;
+};
+
+export function Start({ options, starting, error, onBrowser, onPhone }: Props) {
+  const errorFor = (channel: Channel) => (error?.channel === channel ? error.text : undefined);
+  return (
+    <div className="flex min-h-svh flex-col">
+      <Header />
+      <main className="flex flex-1 flex-col">
+        <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-3 pt-4 pb-7 lg:pt-6 lg:pb-9">
+          <h1 className="display text-[clamp(2.75rem,6.4vw,6.5rem)]">Call my voice agent</h1>
+          <p className="max-w-[25rem] text-[1.0625rem] leading-relaxed text-muted">
+            It answers questions about my work as an AI engineer, the way I would. Choose where to take the call.
+          </p>
+        </div>
+        <div className="grid flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(6rem,1fr)_auto]">
+          <Browser
+            engine={options?.engine === "cascade" ? "cascade" : "realtime"}
+            busy={starting === "web"}
+            disabled={starting !== null}
+            error={errorFor("web")}
+            onStart={onBrowser}
+          />
+          <Voice />
+          <PhoneCall options={options} busy={starting === "phone"} disabled={starting !== null} error={errorFor("phone")} onCall={onPhone} />
+        </div>
+      </main>
+    </div>
+  );
+}

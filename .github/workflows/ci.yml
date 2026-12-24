@@ -26,10 +26,10 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.13.3"
-      - run: uv sync --frozen
-      - run: uv run ruff check live_agent tests scripts && uv run ruff format --check live_agent tests scripts
+      - run: uv sync --frozen --extra agent
+      - run: uv run ruff check . && uv run ruff format --check .
       - name: Unit tests
-        run: uv run pytest tests/test_service.py -q
+        run: uv run pytest --ignore tests/test_agent.py -q
       - name: Behaviour tests (judged by an LLM; skipped without the LLM_API_KEY secret)
         env:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
@@ -55,4 +55,5 @@ jobs:
     needs: [agent, web]
     steps:
       - uses: actions/checkout@v4
+      - run: docker build --target web -t live-agent-web .
       - run: docker build -t live-agent .

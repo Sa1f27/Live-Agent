@@ -133,13 +133,17 @@ PROJECTS: dict[str, Project] = {
         Project(
             slug="live-agent",
             title="Live Agent",
-            summary="This agent: a voice agent you talk to in the browser, on LiveKit.",
+            summary="This agent: it answers in the browser over WebRTC and on the phone over SIP.",
             facts=(
-                "The agent you are talking to. It runs on LiveKit Agents over WebRTC, with Gemini Live "
-                "speech-to-speech by default and a cascade (speech-to-text, LLM, text-to-speech) with semantic turn "
-                "detection as the second engine. It shows the project it talks about on screen and measures its own "
-                "latency every turn. "
-                "Its answers are checked by automated tests in CI."
+                "The agent you are talking to. It runs on LiveKit Agents and answers in the browser over WebRTC or on "
+                "the phone: a visitor enters their number and it calls them through a SIP trunk. Two engines: Gemini "
+                "Live, one speech-to-speech model, or a cascade of Deepgram speech-to-text, an LLM and Cartesia "
+                "text-to-speech with turn detection that listens to how a sentence is said. Phone calls use the "
+                "cascade, because telling a person from a voicemail needs the words before the reply starts. It leaves "
+                "one short message on a voicemail, answers call screeners, hangs up when the person is done and keeps "
+                "a do-not-call list. Before dialing it checks the number, the country and call limits. Phone numbers "
+                "travel encrypted and are never stored. It shows the project it talks about on the page and times "
+                "every reply. The phone side is tested with real SIP calls to a test phone I wrote."
             ),
             image=_img("live-agent.webp"),
             links={"Code": "https://github.com/Sa1f27/Live-Agent"},
@@ -160,13 +164,20 @@ PROJECTS: dict[str, Project] = {
         Project(
             slug="graph-rag",
             title="Graph RAG",
-            summary="Question answering over medical literature, vector search refined by a knowledge graph.",
+            summary="A RAG system measured on 500 expert-answered questions. It cites every sentence it writes.",
             facts=(
-                "Vector search in Weaviate finds PubMed articles by meaning, then a knowledge graph built on MeSH, the "
-                "controlled medical vocabulary, refines the terms and filters the results, so only relevant articles "
-                "reach the LLM and every answer is traceable to its sources."
+                "I built a full retrieval pipeline and measured what each part adds, on 500 questions experts already "
+                "answered, over 62,249 PubMed abstracts. Keyword search and MedCPT embeddings in pgvector are fused, a "
+                "Personalized PageRank walk over a medical knowledge graph of 31,000 concepts adds related articles, "
+                "and a cross-encoder reranks. Asked in plain words, it finds the right source for 81% of questions "
+                "against 45% for keyword search, and answer accuracy rises from 32% with keyword search to 53%. "
+                "Honest finding: the graph helps before reranking and adds nothing measurable after it; it stays "
+                "because it explains why each source was found. None of 10,256 cited sentences pointed outside the "
+                "sources given. An MCP server lets any AI agent use the search as a tool. Why PubMed: medicine has a "
+                "human-built concept graph and an expert-labelled benchmark, so the graph can be measured. Stack: "
+                "FastAPI, PostgreSQL with pgvector, React."
             ),
-            image=_img("graph-rag.jpg"),
+            image=_img("graph-rag-landing.webp"),
             links={"Code": "https://github.com/Sa1f27/GraphRAG"},
         ),
     ]

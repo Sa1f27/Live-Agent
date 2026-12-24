@@ -5,10 +5,11 @@ import html
 import logging
 
 import httpx
-from openai import AsyncOpenAI
+from livekit.agents import llm
 
 from .assistant import Visit
 from .config import Settings
+from .engines import language_model
 
 log = logging.getLogger("live-agent")
 
@@ -23,16 +24,12 @@ def transcript(turns: list[tuple[str, str]]) -> str:
 
 
 async def summarise(cfg: Settings, turns: list[tuple[str, str]]) -> str:
-    if not cfg.llm_api_key:
-        return "(no LLM key set, so no summary)"
-    client = AsyncOpenAI(api_key=cfg.llm_api_key.get_secret_value(), base_url=cfg.llm_base_url, timeout=30)
-    reply = await client.chat.completions.create(
-        model=cfg.llm_model,
-        temperature=0.2,
-        max_tokens=200,
-        messages=[{"role": "system", "content": PROMPT}, {"role": "user", "content": transcript(turns)[:20000]}],
-    )
-    return (reply.choices[0].message.content or "").strip()
+    chat = llm.ChatContext()
+    chat.add_message(role="system", content=PROMPT)
+    chat.add_message(role="user", content=transcript(turns)[:20000])
+    async with language_model(cfg) as model:
+        reply = await model.chat(chat_ctx=chat).collect()
+    return reply.text.strip()
 
 
 def render(summary: str, visit: Visit, turns: list[tuple[str, str]], seconds: float) -> str:
@@ -67,7 +64,8 @@ async def send(cfg: Settings, visit: Visit, turns: list[tuple[str, str]], second
     log.info("conversation summary: %s", summary.replace("\n", " | "))
     if not cfg.resend_api_key:
         return
-    subject = f"Live Agent: {visit.contact['name'] if visit.contact else 'a visitor'}, {len(turns)} turns"
+    where = "phone call" if visit.channel == "phone" else "browser"
+    subject = f"Live Agent ({where}): {visit.contact['name'] if visit.contact else 'a visitor'}, {len(turns)} turns"
     try:
         async with httpx.AsyncClient(timeout=15) as client:
             res = await client.post(

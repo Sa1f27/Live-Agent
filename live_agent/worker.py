@@ -9,22 +9,28 @@ import logging
 import time
 
 from dotenv import load_dotenv
+from livekit import rtc
 from livekit.agents import (
     AgentServer,
     AgentSession,
     AgentStateChangedEvent,
+    CloseEvent,
     JobContext,
     JobProcess,
     MetricsCollectedEvent,
     UserStateChangedEvent,
     cli,
     metrics,
+    room_io,
 )
 from livekit.plugins import silero
 
 from .assistant import Huzaifah, Visit, background
-from .config import settings
+from .config import Settings, settings
+from .dialer import dial, hang_up
 from .engines import session_options
+from .job import Job, unpack
+from .phone import CALLER, Status, number_key
 from .summary import send
 
 log = logging.getLogger("live-agent")
@@ -33,7 +39,8 @@ log = logging.getLogger("live-agent")
 # .env file has to reach os.environ before the server starts. Real environment variables still win.
 load_dotenv()
 
-server = AgentServer()
+# Long enough to write and send the summary after the visitor has left.
+server = AgentServer(shutdown_process_timeout=30.0)
 
 
 def prewarm(proc: JobProcess) -> None:
@@ -60,9 +67,34 @@ def latency_event(m: metrics.AgentMetrics) -> dict[str, float | str] | None:
 @server.rtc_session(agent_name=settings().agent_name)
 async def entrypoint(ctx: JobContext) -> None:
     cfg = settings()
-    visit = Visit()
+    job = unpack(ctx.job.metadata, cfg.seal_key, ctx.room.name)
+    if job is None:
+        log.warning("job refused: its details were changed, too old or meant for another room")
+        await ctx.delete_room()
+        return
+    if job.channel == "web":
+        await converse(ctx, cfg, job)
+        return
+    await ctx.connect()
+    try:
+        await converse(ctx, cfg, job)
+    except Exception:
+        # The page is waiting for a phone to ring: tell it, instead of leaving it on "calling".
+        log.exception("call failed")
+        await hang_up(ctx, Status.FAILED)
+
+
+async def converse(ctx: JobContext, cfg: Settings, job: Job) -> None:
+    on_phone = job.channel == "phone"
+
+    visit = Visit(channel=job.channel, number_key=number_key(cfg, job.number) if job.number else None)
     started = time.monotonic()
-    session: AgentSession[Visit] = AgentSession(userdata=visit, **session_options(cfg, ctx.proc.userdata["vad"]))
+    # The phone always runs the cascade: telling a person from a voicemail needs the transcript of each turn before
+    # the reply starts, which a speech-to-speech model with its own turn detection doesn't offer.
+    engine = "cascade" if on_phone else job.engine
+    session: AgentSession[Visit] = AgentSession(
+        userdata=visit, **session_options(cfg, ctx.proc.userdata["vad"], engine, job.keys)
+    )
     usage = metrics.UsageCollector()
 
     @session.on("metrics_collected")
@@ -102,7 +134,26 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_after)
 
-    await session.start(agent=Huzaifah(), room=ctx.room)
+    if on_phone:
+        # The page that asked for the call is in the room too, to show it. The agent listens to the phone only.
+        options = room_io.RoomOptions(participant_identity=CALLER)
+        await session.start(agent=Huzaifah("phone"), room=ctx.room, room_options=options)
+
+        @ctx.room.local_participant.register_rpc_method("hang_up")
+        async def _hang_up(_: rtc.RpcInvocationData) -> str:
+            background(hang_up(ctx))
+            return "ok"
+
+        @session.on("close")
+        def _on_close(ev: CloseEvent) -> None:
+            # Whoever ended it, nobody is left on an open line; a broken engine is reported as one.
+            background(hang_up(ctx, Status.FAILED if ev.error else None))
+
+        if not await dial(ctx, cfg, session, job):
+            return
+    else:
+        looks_up = (engine or cfg.engine) != "cascade"
+        await session.start(agent=Huzaifah(looks_up=looks_up), room=ctx.room)
 
     # A conversation has a time limit, so the free agent minutes last. The agent says goodbye itself.
     async def _limit() -> None:
@@ -111,6 +162,8 @@ async def entrypoint(ctx: JobContext) -> None:
             instructions="Time's up for this demo. Thank them in one sentence and mention the email on screen."
         )
         await handle.wait_for_playout()
+        if on_phone:
+            await hang_up(ctx)
         ctx.shutdown(reason="session time limit")
 
     background(_limit())

@@ -13,9 +13,15 @@ __pycache__/
 # Web
 web/node_modules/
 web/dist/
+web/*.tsbuildinfo
+.vercel/
 
 # OS and editors
 .DS_Store
 Thumbs.db
 .vscode/
 .idea/
+
+# Working notes
+TODO.md
+tests/phone/recordings/

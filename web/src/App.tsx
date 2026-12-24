@@ -1,60 +1,98 @@
-import { LiveKitRoom, RoomAudioRenderer } from "@livekit/components-react";
-import { useState } from "react";
-import { Call } from "./components/Call";
-import { Landing } from "./components/Landing";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { getOptions, loadOwn, startCall, startSession, type Engine, type Options, type Session } from "./api";
+import type { Outcome } from "./call/Script";
+import type { Channel } from "./call/useCall";
+import { Ended } from "./pages/Ended";
+import { How } from "./pages/How";
+import { Line } from "./pages/Line";
+import { Start } from "./pages/Start";
+import { usePath } from "./router";
 
-type Session = { serverUrl: string; token: string };
-type Phase = { kind: "idle" } | { kind: "connecting" } | { kind: "live"; session: Session } | { kind: "ended"; note?: string };
+const loadCall = () => import("./call/CallScreen");
+const Call = lazy(loadCall);
 
-async function startSession(): Promise<Session> {
-  const res = await fetch("/api/session", { method: "POST" });
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.detail ?? "The agent isn't available right now. Try again in a minute.");
-  return body as Session;
-}
+type Request = { channel: "web"; engine: Engine } | { channel: "phone"; number: string };
+type Phase =
+  | { kind: "idle" }
+  | { kind: "starting"; channel: Channel }
+  | { kind: "live"; session: Session; request: Request }
+  | { kind: "ended"; outcome: Outcome; request: Request };
+
+const TITLES: Record<string, string> = { "/line": "Your own line", "/how": "How it works" };
 
 export function App() {
+  const path = usePath();
+  const [options, setOptions] = useState<Options | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ channel: Channel; text: string } | null>(null);
 
-  const start = async () => {
+  useEffect(() => {
+    getOptions().then(setOptions, () => setError({ channel: "web", text: "The service isn't answering. Reload the page in a minute." }));
+  }, []);
+  useEffect(() => {
+    document.title = TITLES[path] ? `${TITLES[path]} | Huzaifah's voice agent` : "Huzaifah's voice agent";
+  }, [path]);
+
+  const start = async (request: Request) => {
     setError(null);
-    setPhase({ kind: "connecting" });
+    setPhase({ kind: "starting", channel: request.channel });
+    void loadCall();
     try {
-      // Ask for the microphone first, so a refusal is explained before any room is created.
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      stream.getTracks().forEach((t) => t.stop());
-      setPhase({ kind: "live", session: await startSession() });
+      if (request.channel === "web") {
+        // Ask for the microphone first, so a refusal is explained before any room is created.
+        if (!navigator.mediaDevices) throw new Error("This browser only allows the microphone on a secure (https) page.");
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        stream.getTracks().forEach((t) => t.stop());
+      }
+      const own = loadOwn();
+      const session = request.channel === "web" ? await startSession(request.engine, own) : await startCall(request.number, own);
+      setPhase({ kind: "live", session, request });
     } catch (e) {
-      const denied = e instanceof DOMException && (e.name === "NotAllowedError" || e.name === "SecurityError");
-      setError(denied ? "Microphone access is blocked. Allow it in the address bar and start again." : (e as Error).message);
+      const name = e instanceof DOMException ? e.name : "";
+      const text =
+        name === "NotAllowedError" || name === "SecurityError"
+          ? "The microphone is blocked. Allow it next to the address bar and start again."
+          : name === "NotFoundError"
+            ? "No microphone found. Connect one, or take the call on your phone."
+            : (e as Error).message;
+      setError({ channel: request.channel, text });
       setPhase({ kind: "idle" });
     }
   };
 
   if (phase.kind === "live") {
+    const { request, session } = phase;
     return (
-      <LiveKitRoom
-        serverUrl={phase.session.serverUrl}
-        token={phase.session.token}
-        connect
-        audio
-        video={false}
-        onDisconnected={() => setPhase({ kind: "ended" })}
-        onError={(e) => setPhase({ kind: "ended", note: e.message })}
-      >
-        <RoomAudioRenderer />
-        <Call />
-      </LiveKitRoom>
+      <Suspense fallback={<div className="h-svh bg-stage" />}>
+        <Call
+          session={session}
+          channel={request.channel}
+          number={request.channel === "phone" ? request.number : undefined}
+          limit={options?.seconds ?? 300}
+          onEnd={(outcome) => setPhase({ kind: "ended", outcome, request })}
+        />
+      </Suspense>
     );
   }
-
+  if (phase.kind === "ended") {
+    return (
+      <Ended
+        channel={phase.request.channel}
+        outcome={phase.outcome}
+        onAgain={() => void start(phase.request)}
+        onClose={() => setPhase({ kind: "idle" })}
+      />
+    );
+  }
+  if (path === "/line") return <Line options={options} />;
+  if (path === "/how") return <How />;
   return (
-    <Landing
-      busy={phase.kind === "connecting"}
-      error={error ?? (phase.kind === "ended" ? (phase.note ?? null) : null)}
-      ended={phase.kind === "ended"}
-      onStart={start}
+    <Start
+      options={options}
+      starting={phase.kind === "starting" ? phase.channel : null}
+      error={error}
+      onBrowser={(engine) => void start({ channel: "web", engine })}
+      onPhone={(number) => void start({ channel: "phone", number })}
     />
   );
 }
