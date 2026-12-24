@@ -1,0 +1,15 @@
+# Uploaded with `vercel deploy`: never the private settings of this machine.
+.env
+.env.*
+.git
+.venv
+.vercel
+web/node_modules
+web/dist
+tests
+docs
+scripts
+TODO.md
+.pytest_cache
+.ruff_cache
+**/__pycache__

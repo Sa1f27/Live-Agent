@@ -92,6 +92,7 @@ With `OPEN_ACCESS=true`, on the website, anyone can talk to your agent on your k
 
 - **Who it is:** copy `live_agent/persona.toml`, change it, keep it out of the repository and hand it to the agent as a
   secret file: `lk agent deploy --secret-mount persona.toml --secrets PERSONA_FILE=/etc/secrets/persona.toml`
+  A secret file can hold 16 KB. Split a longer one into `persona.toml.1of2` and `persona.toml.2of2` and mount both.
 - **What it thinks with:** `GOOGLE_API_KEY` for Gemini Live. The other engine runs on LiveKit Inference.
 - **Your phone number:** buy one from a carrier with SIP trunking (Twilio, Telnyx, Plivo) and register it:
   `uv run python -m scripts.create_trunk --address example.pstn.twilio.com --number +4930123456 --username me`

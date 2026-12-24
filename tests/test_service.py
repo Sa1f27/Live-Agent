@@ -17,7 +17,7 @@ from live_agent import job as jobs
 from live_agent import providers, server
 from live_agent.config import Settings, settings
 from live_agent.job import Job, Line, pack, unpack
-from live_agent.persona import host_persona
+from live_agent.persona import host_persona, read
 from live_agent.providers import PROVIDERS, Model, Rejected
 from live_agent.store import MemoryStore
 from live_agent.worker import latency_event, visitor_waits
@@ -289,3 +289,13 @@ async def test_no_call_is_started_for_a_visitor_who_has_left():
     agent = SimpleNamespace(kind=rtc.ParticipantKind.PARTICIPANT_KIND_AGENT)
     assert await visitor_waits(SimpleNamespace(remote_participants={"visitor-1": page}))
     assert not await visitor_waits(SimpleNamespace(remote_participants={"agent-2": agent}), seconds=0.2)
+
+
+def test_a_long_persona_is_joined_from_its_parts(tmp_path):
+    path = tmp_path / "persona.toml"
+    whole = "name = 'Zoë'".encode()
+    (tmp_path / "persona.toml.1of2").write_bytes(whole[:11])  # in the middle of a letter
+    with pytest.raises(FileNotFoundError):
+        read(path)
+    (tmp_path / "persona.toml.2of2").write_bytes(whole[11:])
+    assert read(path) == "name = 'Zoë'"
