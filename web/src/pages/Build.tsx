@@ -39,7 +39,7 @@ export function Build() {
           <Header />
           <div className="gutter pt-6 pb-10 low:pt-3 low:pb-6">
             <h1 className="title text-balance">What I can build for you</h1>
-            <p className="mt-5 text-[1.125rem] leading-relaxed text-muted low:mt-3">I'm Huzaifah, an AI engineer. The voice agents and backend I built at work dial 50,000+ leads a day, with 100+ calls at once.</p>
+            <p className="mt-5 text-[1.125rem] leading-relaxed text-muted low:mt-3">I'm Huzaifah, an AI engineer. I've built voice agents that run at scale: 50,000+ leads dialed a day, 100+ calls at the same time.</p>
         </div>
 
         <div className="grid flex-1 lg:grid-cols-2">
