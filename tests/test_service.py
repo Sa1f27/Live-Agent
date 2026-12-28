@@ -68,7 +68,7 @@ def site(monkeypatch):
             raise Rejected("OpenAI rejected this API key.")
 
     async def fake_check_speech(speech: Speech) -> None:
-        if "wrong-key" in (speech.deepgram, speech.cartesia):
+        if "wrong-key" in speech.model_dump().values():
             raise Rejected("Deepgram rejected this API key.")
 
     def make(**overrides) -> TestClient:
@@ -156,6 +156,22 @@ def test_without_open_access_a_visitor_brings_the_prompt_and_the_key(site):
     assert job and job.prompt == SETUP["prompt"] and job.model and job.model.api_key == "sk-mine-123"
 
 
+def test_a_trial_needs_no_key_and_has_limits(site):
+    client = site(open_access=False, trials_per_day=4, trials_per_visitor_day=2, trusted_proxies=1)
+    assert client.get("/api/options").json()["trial"] is True
+
+    def start(visitor: str, engine: str = "realtime"):
+        return client.post("/api/session", json={"engine": engine}, headers={"X-Forwarded-For": visitor})
+
+    assert start("1.1.1.1", "cascade").status_code == 422  # the three models need the visitor's key
+    assert [start("1.1.1.1").status_code for _ in range(3)] == [200, 200, 429]
+    assert [start("2.2.2.2").status_code for _ in range(2)] == [200, 200]
+    everyone = start("3.3.3.3")
+    assert everyone.status_code == 429 and "Today's free trials" in everyone.json()["detail"]
+    assert client.post("/api/call", json={"number": NUMBER, "consent": True}).status_code == 422
+    assert site(open_access=False).post("/api/session", json={"engine": "realtime"}).status_code == 422
+
+
 def test_without_open_access_a_call_needs_the_visitors_agent_and_line(site):
     client = site(open_access=False)
     body = {"number": NUMBER, "consent": True}
@@ -206,6 +222,13 @@ def test_own_speech_keys_replace_the_sites_credit(monkeypatch):
         "livekit.plugins.deepgram.stt",
         "livekit.plugins.cartesia.tts",
     )
+    for provider, hears, speaks in (("gemini", "deepgram", "fishaudio"), ("deepseek", "inworld", "inworld")):
+        model = Model(provider=provider, name="any", api_key="llm-mine-123")
+        keys = Speech(deepgram="dg-mine-123", fishaudio="fish-mine-123", inworld="aW53b3JsZA==")
+        stack = session_options(cfg, None, "cascade", model, keys)
+        assert f".{hears}." in type(stack["stt"]).__module__ and f".{speaks}." in type(stack["tts"]).__module__
+        credit = session_options(cfg, None, "cascade", model)
+        assert credit["stt"].model.startswith(hears) and credit["tts"].model.startswith(speaks)
     shared = session_options(cfg, None, "cascade")
     assert "inference" in type(shared["stt"]).__module__ and "inference" in type(shared["tts"]).__module__
 

@@ -61,6 +61,13 @@ class Settings(BaseSettings):
     # True: anyone may talk to the persona on this deployment's keys and be called from its number.
     open_access: bool = False
 
+    # Without open access: conversations a day, all visitors together, with the persona on this deployment's own Gemini
+    # key, so the site can be tried without a key. In the browser only. 0 turns them off. Set REDIS_URL with it: without
+    # Redis a serverless host forgets the counts.
+    trials_per_day: int = 0
+    trials_per_month: int = 120  # 600 of the 1,000 free agent minutes, if every one lasts the full five
+    trials_per_visitor_day: int = 3
+
     # The shared phone line, for open access: visitors are called from this number. Off until the outbound trunk
     # (scripts/create_trunk.py prints its id), Redis for the limits and SEAL_KEY are all set.
     sip_trunk_id: str | None = None

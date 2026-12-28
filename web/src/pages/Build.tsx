@@ -15,7 +15,7 @@ function Part({ title, text, tools, link, children, flip, tone = "" }: { title: 
         <h2 className={h2}>{title}</h2>
         <p className="mt-6 max-w-[30rem] text-[1.125rem] leading-relaxed">{text}</p>
         <p className="mt-4 max-w-[30rem] leading-relaxed text-muted">{tools}</p>
-        {link && <p className="mt-6">{link}</p>}
+        {link && <div className="mt-6">{link}</div>}
       </div>
       {children}
     </section>
@@ -60,7 +60,16 @@ export function Build() {
         </div>
         </div>
 
-        <Part title="CRM and backend" text="Leads, call results and next steps in one place, saved by the agent after each call." tools="Python, FastAPI, PostgreSQL, Redis, Next.js, AWS">
+        <Part
+          title="A CRM that makes the calls"
+          text="An AI agent phones your leads, has the whole conversation and books the next step. It can also answer in a chat."
+          tools="Python, FastAPI, PostgreSQL, Redis, Next.js, AWS"
+          link={
+            <a href={`${ME}/contact`} className="action bg-ink text-white">
+              Tell me your idea
+            </a>
+          }
+        >
           <Crm />
         </Part>
 

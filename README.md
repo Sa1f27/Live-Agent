@@ -21,7 +21,7 @@ bring an LLM key, and a phone line if it should call you. Every reply is timed.
 - **Says why a call failed.** The page ends with the steps of the call in seconds, who or what picked up, and the
   carrier's own answer, like `486 Busy Here`.
 - **Talks in the browser.** Two engines to choose from: Gemini Live, one speech-to-speech model, or a cascade of
-  Deepgram, an LLM and Cartesia.
+  speech-to-text, an LLM and a voice.
 - **Runs on your setup.** Your prompt, your LLM key and your SIP line, entered on one page. The key is checked before the
   call. Without them the call buttons lead to that page.
 - **Stays honest.** Whatever the prompt says, a phone call opens with the agent saying that it is an AI, and a sentence
@@ -30,18 +30,15 @@ bring an LLM key, and a phone line if it should call you. Every reply is timed.
 - **Measures itself.** Every reply is timed from the end of the question to the first sound, with the time each stage
   took.
 
-### Which LLMs
+### Stacks
 
-| Provider | Suggested model |
-| --- | --- |
-| OpenAI | `gpt-4.1-mini` |
-| Google Gemini | `gemini-3.1-flash-lite` |
-| Anthropic Claude | `claude-haiku-5-5` |
-| DeepSeek | `deepseek-flash` |
-| Groq | `openai/gpt-oss-120b` |
-| xAI Grok | `grok-4.3` |
-| Mistral | `mistral-5-flash` |
-| OpenRouter | `openai/gpt-4.1-mini` |
+| Hears | Thinks | Speaks |
+| --- | --- | --- |
+| Gemini Live | Gemini Live | Gemini Live |
+| Deepgram | OpenAI, `gpt-4.1-mini` | Cartesia |
+| Deepgram | Google Gemini, `gemini-3.1-flash-lite` | Fish Audio |
+| Deepgram | Anthropic Claude, `claude-haiku-5-5` | Cartesia |
+| Inworld | DeepSeek, `deepseek-flash` | Inworld |
 
 Any other model of the provider can be typed in. Gemini Live, the speech-to-speech engine, needs a Gemini key. To add a
 provider with an OpenAI-compatible API, add it to `live_agent/providers.py`.
@@ -88,6 +85,11 @@ The agent can't run on Vercel: it stays connected for the whole call. LiveKit Cl
 
 Visitors pay for their LLM and their calls. Speech recognition, the voice and the agent's minutes run on your LiveKit
 account, so a call ends after five minutes and there are limits per visitor and per day (`live_agent/config.py`).
+
+### Let visitors try it without a key
+
+`TRIALS_PER_DAY=10` on the website lets ten visitors a day talk to your persona in the browser on Gemini Live, with your
+key and for at most five minutes. There is also a limit per visitor and per month (`live_agent/config.py`).
 
 ### Run your own agent on it
 

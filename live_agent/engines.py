@@ -11,11 +11,11 @@ cascade:  speech-to-text, an LLM and text-to-speech. Each stage is swappable and
 from typing import Any
 
 from google.genai import types
-from livekit.agents import NOT_GIVEN, inference, llm
-from livekit.plugins import cartesia, deepgram, google, openai, silero
+from livekit.agents import NOT_GIVEN, inference, llm, stt, tts
+from livekit.plugins import cartesia, deepgram, fishaudio, google, inworld, openai, silero
 
 from .config import Settings
-from .providers import PROVIDERS, Model, Speech
+from .providers import PROVIDERS, Model, Provider, Speech
 
 
 def language_model(cfg: Settings, model: Model | None = None) -> llm.LLM:
@@ -34,6 +34,33 @@ def language_model(cfg: Settings, model: Model | None = None) -> llm.LLM:
             temperature=0.5,
         )
     return inference.LLM(model=cfg.cascade_llm, extra_kwargs={"temperature": 0.5})
+
+
+def hearing(cfg: Settings, stack: Provider | None, keys: Speech) -> stt.STT:
+    """Speech-to-text of the visitor's stack, on their key or else on this deployment's LiveKit credit."""
+    if stack and stack.hears == "inworld":
+        if keys.inworld:
+            # The voice profile (age, emotion) costs extra and nothing here reads it.
+            return inworld.STT(api_key=keys.inworld, enable_voice_profile=False)
+        return inference.STT(model="inworld/inworld-stt-1", language="en")
+    if keys.deepgram:
+        return deepgram.STT(model=cfg.cascade_stt.removeprefix("deepgram/"), language="en", api_key=keys.deepgram)
+    return inference.STT(model=cfg.cascade_stt, language="en")
+
+
+def voice(cfg: Settings, stack: Provider | None, keys: Speech) -> tts.TTS:
+    """The same for text-to-speech. Fish Audio and Inworld speak with their plugins' standard voices."""
+    if stack and stack.speaks == "inworld":
+        if keys.inworld:
+            return inworld.TTS(api_key=keys.inworld)
+        return inference.TTS(model="inworld/inworld-tts-2", voice="Ashley", language="en")
+    if stack and stack.speaks == "fishaudio":
+        if keys.fishaudio:
+            return fishaudio.TTS(api_key=keys.fishaudio, output_format="pcm", sample_rate=24000)
+        return inference.TTS(model="fishaudio/s2.1-pro", voice="933563129e564b19a115bedd57b7406a", language="en")
+    if keys.cartesia:
+        return cartesia.TTS(model=cfg.cascade_tts.removeprefix("cartesia/"), api_key=keys.cartesia)
+    return inference.TTS(model=cfg.cascade_tts)
 
 
 def session_options(
@@ -66,15 +93,12 @@ def session_options(
     if engine == "text":
         return {"llm": answers}
 
-    own = speech or Speech()
+    stack = PROVIDERS[model.provider] if model else None
+    keys = speech or Speech()
     return {
-        "stt": deepgram.STT(model=cfg.cascade_stt.removeprefix("deepgram/"), language="en", api_key=own.deepgram)
-        if own.deepgram
-        else inference.STT(model=cfg.cascade_stt, language="en"),
+        "stt": hearing(cfg, stack, keys),
         "llm": answers,
-        "tts": cartesia.TTS(model=cfg.cascade_tts.removeprefix("cartesia/"), api_key=own.cartesia)
-        if own.cartesia
-        else inference.TTS(model=cfg.cascade_tts),
+        "tts": voice(cfg, stack, keys),
         "vad": vad,
         "turn_handling": {
             "turn_detection": inference.TurnDetector(),

@@ -25,7 +25,7 @@ links = { Code = "https://github.com/Sa1f27/Live-Agent" }
 facts = """
 It runs on LiveKit Agents and answers in the browser over WebRTC or on the phone through a SIP trunk. Visitors write
 the prompt and bring an LLM key, and a SIP line for phone calls. Two engines: Gemini Live, one speech-to-speech model,
-or Deepgram, an LLM and Cartesia in a row. Phone calls use the second one, because telling a person from a voicemail
+or speech-to-text, an LLM and a voice in a row, with Deepgram, Cartesia, Fish Audio or Inworld. Phone calls use the second one, because telling a person from a voicemail
 needs the words before the reply starts. It leaves one short message on a voicemail, answers call screeners, hangs up
 on phone menus and keeps a do-not-call list. Prompts, numbers and keys travel encrypted and are never stored. Every
 reply is timed. The phone side is tested with real SIP calls to a small test phone in the repository.

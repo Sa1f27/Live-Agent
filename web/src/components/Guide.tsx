@@ -46,18 +46,19 @@ const CARRIERS: Carrier[] = [
 export const SPEECH_KEYS = [
   { id: "deepgram", label: "Deepgram", keys: "https://console.deepgram.com" },
   { id: "cartesia", label: "Cartesia", keys: "https://play.cartesia.ai/keys" },
+  { id: "fishaudio", label: "Fish Audio", keys: "https://fish.audio/app/api-keys" },
+  { id: "inworld", label: "Inworld", keys: "https://platform.inworld.ai" },
 ];
+export const speechName = (id?: string) => SPEECH_KEYS.find((s) => s.id === id)?.label;
 const KEYS: Record<string, { button?: string; note: string }> = {
   gemini: { button: "Create API key", note: "Has a free tier, and works with both voice engines." },
-  groq: { note: "Has a free plan." },
   openai: { note: "Asks for a phone number, and may need credit first." },
   anthropic: { button: "Create key", note: "Usage is billed to your Claude Console account." },
   deepseek: { note: "Usage is paid from your balance." },
-  xai: { note: "Add credit to the account first." },
-  mistral: { button: "New key", note: "Needs a plan with API access." },
   deepgram: { button: "Create a new API key", note: "New accounts start with free credit." },
   cartesia: { note: "Has a free plan." },
-  openrouter: { note: "Models that end in :free need no credit. Others do." },
+  fishaudio: { note: "The API is paid from its own balance." },
+  inworld: { note: "One key for hearing and speaking. Copy the Basic (Base64) version." },
 };
 
 function Steps({ steps }: { steps: Step[] }) {

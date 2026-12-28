@@ -1,7 +1,7 @@
 import { Check } from "lucide-react";
 import { useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { checkSetup, hasAgent, hasLine, loadOwn, saveOwn, type Engine, type Line, type Missing, type Options, type Own } from "../api";
-import { KeyGuide, LineGuide, SPEECH_KEYS } from "../components/Guide";
+import { KeyGuide, LineGuide, SPEECH_KEYS, speechName } from "../components/Guide";
 import { Header } from "../components/Header";
 import { Select, type Choice } from "../components/Select";
 import { go } from "../router";
@@ -77,11 +77,13 @@ export function Setup({ options }: { options: Options | null }) {
   const llm = providers.find((p) => p.id === (single ? "gemini" : own.provider));
   const needsLine = why === "line" || Boolean(line.host || line.username || line.password || line.caller_id);
 
-  // A stack is an engine and, for three models, the LLM in the middle.
+  const speech = SPEECH_KEYS.filter((s) => s.id === llm?.hears || s.id === llm?.speaks);
+
+  // A stack is an engine and, for three models, the LLM with the two speech models around it.
   const added = (id: string) => (saved.keys[id] ? "Key added" : undefined);
   const stacks: Choice[] = [
     { value: "realtime", label: "Gemini Live", group: "One model", note: added("gemini") },
-    ...providers.map((p) => ({ value: p.id, label: `Deepgram + ${p.label} + Cartesia`, group: "Three models", note: added(p.id) })),
+    ...providers.map((p) => ({ value: p.id, label: `${speechName(p.hears)} + ${p.label.split(" ").at(-1)} + ${speechName(p.speaks)}`, group: "Three models", note: added(p.id) })),
   ];
   const chooseStack = (value: string) => setOwn(value === "realtime" ? { ...own, engine: "realtime" } : { ...own, engine: "cascade", provider: value });
   const keyField = (id: string) => ({
@@ -167,7 +169,7 @@ export function Setup({ options }: { options: Options | null }) {
                     <label htmlFor="stack" className="text-[0.9375rem] font-medium">
                       Stack
                     </label>
-                    {llm && <KeyGuide providers={single ? [llm] : [llm, ...SPEECH_KEYS]} />}
+                    {llm && <KeyGuide providers={single ? [llm] : [llm, ...speech]} />}
                   </div>
                   <Select id="stack" value={single ? "realtime" : own.provider} choices={stacks} onChange={chooseStack} />
                 </div>
@@ -183,8 +185,8 @@ export function Setup({ options }: { options: Options | null }) {
                         <Field id="model" label="LLM" required value={own.names[llm.id] ?? llm.model} onChange={(e) => setOwn({ ...own, names: { ...own.names, [llm.id]: e.target.value.trim() } })} />
                         <Field key={llm.id} id="key" label={`${llm.label.split(" ").at(-1)} key`} required {...keyField(llm.id)} />
                       </div>
-                      <div className="grid gap-4 min-[24rem]:grid-cols-2 low:gap-3">
-                        {SPEECH_KEYS.map((p) => (
+                      <div className={`grid gap-4 low:gap-3 ${speech.length > 1 ? "min-[24rem]:grid-cols-2" : ""}`}>
+                        {speech.map((p) => (
                           <Field key={p.id} id={p.id} label={`${p.label} key`} placeholder="Optional" {...keyField(p.id)} />
                         ))}
                       </div>

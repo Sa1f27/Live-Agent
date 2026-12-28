@@ -1,22 +1,22 @@
-import { CalendarClock, Columns3, Phone, Play, Search, Settings2, Sparkles, UserRound, Users } from "lucide-react";
+import { CalendarClock, Columns3, Phone, Search, Settings2, UserRound, Users } from "lucide-react";
 
-// A picture of a CRM that voice agents fill in, drawn in code so it stays sharp. Every person and number is made up,
+// A picture of a CRM whose AI agent makes the calls: one is going on, the others are done. Drawn in code so it stays sharp. Every person and number is made up,
 // and the page says so. Sizes are in em: on a wide page the whole window scales like a screenshot, on a phone it
 // keeps a readable size and drops the side menu.
 const RESULTS = {
+  live: ["On the phone", "bg-pink text-white"],
   offer: ["Wants an offer", "bg-[#e3ecfd] text-[#1f4fa3]"],
   booked: ["Booked", "bg-[#dcf3e6] text-[#17653d]"],
   voicemail: ["Voicemail", "bg-[#fbeecb] text-[#7a5200]"],
   later: ["Call later", "bg-[#ece6fb] text-[#5a3aa6]"],
-  no: ["Not interested", "bg-sunk text-muted"],
 } as const;
 
 const LEADS: [name: string, city: string, result: keyof typeof RESULTS, next: string, called: string][] = [
-  ["Anna Keller", "Berlin", "offer", "Call back Thu, 15:00", "10:42"],
+  ["Anna Keller", "Berlin", "live", "AI agent is talking", "Now"],
   ["Mira Hoffmann", "Leipzig", "booked", "Meeting Mon, 10:30", "10:36"],
   ["Jonas Weber", "Hamburg", "voicemail", "Try again tomorrow", "10:31"],
   ["David Lang", "Cologne", "later", "Call back today, 17:00", "10:24"],
-  ["Paul Richter", "Munich", "no", "Don't call again", "10:19"],
+  ["Paul Richter", "Munich", "offer", "Send the offer", "10:19"],
   ["Lena Vogt", "Bremen", "booked", "Meeting Tue, 14:00", "10:11"],
   ["Emil Brandt", "Dresden", "voicemail", "Try again tomorrow", "10:05"],
 ];
@@ -65,56 +65,54 @@ function Row({ lead, open }: { lead: (typeof LEADS)[number]; open: boolean }) {
   );
 }
 
-function Recording() {
+const TALK: [who: "agent" | "lead", words: string][] = [
+  ["agent", "Are the solar panels for your own home?"],
+  ["lead", "Yes, but I already have one offer."],
+  ["agent", "We can compare it with ours. Is Thursday at 3 good for you?"],
+  ["lead", "Thursday works."],
+];
+
+/** The agent's voice while it talks: pink, like on the call page. */
+function Voice() {
   return (
-    <div className="flex items-center gap-[0.8em] rounded-[0.6em] bg-paper p-[0.7em]">
-      <span className="grid size-[2.2em] shrink-0 place-items-center rounded-full bg-ink text-white">
-        <Play className="size-[0.95em] fill-current" />
+    <div className="flex items-center gap-[0.8em] rounded-[0.6em] bg-stage p-[0.8em] text-pale">
+      <span className="grid size-[2.2em] shrink-0 place-items-center rounded-full bg-pink text-white">
+        <Phone className="size-[1em]" />
       </span>
       <span className="flex h-[1.8em] min-w-0 flex-1 items-center justify-between">
-        {Array.from({ length: 36 }, (_, i) => (
-          <span key={i} className={`w-[0.17em] rounded-full ${i < 13 ? "bg-pink" : "bg-line"}`} style={{ height: `${22 + 78 * Math.abs(Math.sin(i * 0.55) * Math.sin(i * 1.7 + 0.4))}%` }} />
+        {Array.from({ length: 30 }, (_, i) => (
+          <span key={i} className="w-[0.17em] rounded-full bg-voice" style={{ height: `${22 + 78 * Math.abs(Math.sin(i * 0.55) * Math.sin(i * 1.7 + 0.4))}%` }} />
         ))}
       </span>
-      <span className="text-muted tabular-nums">2:18</span>
+      <span className="tabular-nums">1:24</span>
     </div>
   );
 }
 
-/** The open lead: what the agent wrote down after the call. */
-function Detail() {
+/** The call that is going on: the conversation, and what the agent has already saved from it. */
+function LiveCall() {
   return (
-    <div className="flex flex-col gap-[1.25em] border-line p-[1.4em] @max-xl:border-t @xl:border-l">
+    <div className="flex flex-col gap-[1.1em] border-line p-[1.4em] @max-xl:border-t @xl:border-l">
       <div className="flex items-center gap-[0.8em]">
         <Avatar name="Anna Keller" />
         <div className="leading-[1.35]">
           <div className="text-[1.15em] font-semibold">Anna Keller</div>
-          <div className="text-[0.88em] text-muted">Called today, 10:42</div>
+          <div className="text-[0.88em] text-muted">On the phone with your AI agent</div>
         </div>
       </div>
-      <Recording />
-      <div>
-        <div className="flex items-center gap-[0.45em] font-semibold">
-          <Sparkles className="size-[1.1em] text-pink" /> Call summary
-        </div>
-        <p className="mt-[0.45em] leading-[1.55]">Needs solar panels for a family home. Has one offer already and wants to compare prices.</p>
-      </div>
-      <dl className="grid gap-[0.55em]">
-        {[
-          ["Budget", "Up to 18,000 euros"],
-          ["Start", "March"],
-          ["Decides with", "Partner"],
-        ].map(([term, value]) => (
-          <div key={term} className="flex justify-between gap-[1em]">
-            <dt className="text-muted">{term}</dt>
-            <dd className="font-medium">{value}</dd>
+      <Voice />
+      <div className="grid gap-[0.75em] leading-[1.4]">
+        {TALK.map(([who, words]) => (
+          <div key={words}>
+            <div className={`text-[0.88em] ${who === "agent" ? "font-semibold text-pink" : "text-muted"}`}>{who === "agent" ? "AI agent" : "Anna"}</div>
+            <div>{words}</div>
           </div>
         ))}
-      </dl>
+      </div>
       <div className="mt-auto rounded-[0.6em] border border-line p-[0.9em]">
-        <div className="text-[0.88em] text-muted">Next step</div>
-        <div className="mt-[0.2em] flex items-center gap-[0.5em] font-semibold">
-          <CalendarClock className="size-[1.15em]" /> Call back Thu, 15:00
+        <div className="text-[0.88em] text-muted">Saved during the call</div>
+        <div className="mt-[0.3em] flex items-center gap-[0.5em] font-semibold">
+          <CalendarClock className="size-[1.15em]" /> Meeting Thu, 15:00
         </div>
       </div>
     </div>
@@ -126,7 +124,7 @@ export function Crm() {
     <figure className="@container min-w-0">
       <div
         role="img"
-        aria-label="Example of a CRM for voice agents: a list of leads with the result of each call and the next step, and one open lead with its recording, summary and callback"
+        aria-label="Example of a CRM with an AI agent that makes the calls: one call is going on, with the conversation and the meeting it booked, next to the results of earlier calls"
         className="overflow-hidden rounded-lg border border-line bg-surface text-[0.8125rem] select-none @xl:grid @xl:grid-cols-[10.5em_minmax(0,1fr)_20em] @xl:text-[1.42cqw]"
       >
         <div className="flex flex-col gap-[0.25em] border-r border-line bg-paper p-[1em] @max-xl:hidden">
@@ -155,7 +153,7 @@ export function Crm() {
           </div>
           <div className="flex gap-[1.4em] px-[1.4em] pt-[1.1em] whitespace-nowrap">
             {FILTERS.map(([name, count], i) => (
-              <span key={name} className={`border-b-2 pb-[0.6em] ${i === 3 ? "@max-xs:hidden" : ""} ${i === 0 ? "border-ink font-semibold" : "border-transparent text-muted"}`}>
+              <span key={name} className={`border-b-2 pb-[0.6em] ${i === 3 ? "@max-[23rem]:hidden" : ""} ${i === 0 ? "border-ink font-semibold" : "border-transparent text-muted"}`}>
                 {name} <span className="font-normal text-muted tabular-nums">{count}</span>
               </span>
             ))}
@@ -173,7 +171,7 @@ export function Crm() {
           ))}
         </div>
 
-        <Detail />
+        <LiveCall />
       </div>
       <figcaption className="mt-3 text-[0.875rem] text-muted">Example design with invented names.</figcaption>
     </figure>
