@@ -1,5 +1,6 @@
 import { useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { checkSetup, hasAgent, hasLine, loadOwn, saveOwn, type Line, type Missing, type Options, type Own } from "../api";
+import { KeyGuide, LineGuide } from "../components/Guide";
 import { Header } from "../components/Header";
 import { go } from "../router";
 
@@ -18,24 +19,16 @@ What you know:
 
 Greet them, ask what is wrong with the bike, and suggest a day to bring it in. If you don't know something, say that a mechanic will tell them in the shop.`;
 
-const CARRIERS = [
-  ["Twilio", "Elastic SIP Trunking, Termination. Username and password from its credential list."],
-  ["Telnyx", "SIP connection with credentials. Address: sip.telnyx.com."],
-  ["Plivo", "Zentrunk, outbound trunk. The address ends in zt.plivo.com."],
-] as const;
-
-function Field({ label, hint, id, ...rest }: { label: string; hint?: ReactNode; id: string } & ComponentProps<"input">) {
+function Field({ label, help, id, ...rest }: { label: string; help?: ReactNode; id: string } & ComponentProps<"input">) {
   return (
     <div>
-      <label htmlFor={id} className="mb-1.5 block text-[0.9375rem] font-medium">
-        {label}
-      </label>
-      <input id={id} aria-describedby={hint ? `${id}-hint` : undefined} spellCheck={false} autoCapitalize="off" className="field" {...rest} />
-      {hint && (
-        <p id={`${id}-hint`} className="mt-1.5 text-[0.875rem] text-muted">
-          {hint}
-        </p>
-      )}
+      <div className="mb-1.5 flex items-baseline justify-between gap-4">
+        <label htmlFor={id} className="text-[0.9375rem] font-medium">
+          {label}
+        </label>
+        {help}
+      </div>
+      <input id={id} spellCheck={false} autoCapitalize="off" className="field" {...rest} />
     </div>
   );
 }
@@ -79,7 +72,7 @@ export function Setup({ options }: { options: Options | null }) {
   return (
     <div className="flex min-h-svh flex-col">
       <Header />
-      <main className="gutter grid flex-1 content-start gap-x-20 gap-y-12 pt-6 pb-16 wide:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] wide:pt-12">
+      <main className="gutter grid flex-1 content-start gap-x-20 gap-y-12 pt-6 pb-16 wide:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] wide:grid-rows-[auto_1fr] wide:pt-12">
         <div>
           <h1 className="display text-[clamp(2.75rem,5.4vw,5.5rem)]">Set up your agent</h1>
           <p className="mt-6 max-w-[32rem] text-[1.125rem] leading-relaxed text-muted">
@@ -145,19 +138,16 @@ export function Setup({ options }: { options: Options | null }) {
                 minLength={8}
                 value={model.api_key}
                 onChange={(e) => setOwn({ ...own, model: { ...model, api_key: e.target.value.trim() } })}
-                hint={
-                  provider && (
-                    <a href={provider.keys} target="_blank" rel="noreferrer" className="text-link">
-                      Get a key from {provider.label}
-                    </a>
-                  )
-                }
+                help={provider && <KeyGuide provider={provider} />}
               />
             </fieldset>
 
             <fieldset className="grid gap-5">
               <legend className="text-[1.5rem] font-semibold tracking-tight">Phone line</legend>
-              <p className="mb-1 text-[1rem] text-muted">Only needed for phone calls.</p>
+              <div className="mb-1 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                <p className="text-[1rem] text-muted">Only needed for phone calls.</p>
+                <LineGuide />
+              </div>
               <Field id="host" label="SIP address" placeholder="example.pstn.twilio.com" required={needsLine} {...lineField("host")} />
               <Field id="caller" label="Caller number" type="tel" placeholder="+49 30 901820" required={needsLine} {...lineField("caller_id")} />
               <div className="grid gap-5 sm:grid-cols-2">
@@ -187,16 +177,7 @@ export function Setup({ options }: { options: Options | null }) {
         )}
 
         <div className="wide:col-start-1">
-          <h2 className="text-[1.25rem] font-semibold tracking-tight">Phone line details</h2>
-          <dl className="mt-4 grid max-w-[34rem] gap-4 text-[1rem] leading-relaxed">
-            {CARRIERS.map(([carrier, text]) => (
-              <div key={carrier} className="grid gap-x-5 border-t border-line pt-3 sm:grid-cols-[5rem_1fr]">
-                <dt className="font-medium">{carrier}</dt>
-                <dd className="text-muted">{text}</dd>
-              </div>
-            ))}
-          </dl>
-          <h2 className="mt-12 text-[1.25rem] font-semibold tracking-tight">Privacy</h2>
+          <h2 className="text-[1.25rem] font-semibold tracking-tight">Privacy</h2>
           <p className="mt-3 max-w-[34rem] text-[1rem] leading-relaxed text-muted">
             Your details stay in this browser tab and travel encrypted to the agent for each call. Nothing is saved or recorded.
           </p>

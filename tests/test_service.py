@@ -302,6 +302,8 @@ def test_a_long_persona_is_joined_from_its_parts(tmp_path):
 
 
 @pytest.mark.skipif(not server.WEB.exists(), reason="needs the built site")
-@pytest.mark.parametrize(("path", "status"), [("/", 200), ("/setup", 200), ("/how", 200), ("/nothing-here", 404)])
+@pytest.mark.parametrize(
+    ("path", "status"), [("/", 200), ("/setup", 200), ("/how", 200), ("/build", 200), ("/nothing-here", 404)]
+)
 def test_an_unknown_address_is_a_404(path, status):
     assert TestClient(server.app).get(path).status_code == status

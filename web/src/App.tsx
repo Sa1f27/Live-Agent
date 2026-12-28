@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { getOptions, loadOwn, missing, startCall, startSession, type Engine, type Options, type Session } from "./api";
 import type { Outcome } from "./call/Script";
 import type { Channel } from "./call/useCall";
+import { Build } from "./pages/Build";
 import { Ended } from "./pages/Ended";
 import { How } from "./pages/How";
 import { NotFound } from "./pages/Problem";
@@ -19,7 +20,7 @@ type Phase =
   | { kind: "live"; session: Session; request: Request }
   | { kind: "ended"; outcome: Outcome; request: Request };
 
-const TITLES: Record<string, string> = { "/setup": "Your setup", "/how": "How it works" };
+const TITLES: Record<string, string> = { "/setup": "Your setup", "/how": "How it works", "/build": "What I can build for you" };
 
 export function App() {
   const path = usePath();
@@ -95,6 +96,7 @@ export function App() {
   }
   if (path === "/setup") return <Setup options={options} />;
   if (path === "/how") return <How />;
+  if (path === "/build") return <Build />;
   if (path !== "/") return <NotFound />;
   return (
     <Start

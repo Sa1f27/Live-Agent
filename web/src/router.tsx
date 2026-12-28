@@ -1,6 +1,6 @@
 import { useSyncExternalStore, type AnchorHTMLAttributes } from "react";
 
-// Three pages don't need a routing library.
+// Four pages don't need a routing library.
 const subscribe = (notify: () => void) => {
   window.addEventListener("popstate", notify);
   return () => window.removeEventListener("popstate", notify);

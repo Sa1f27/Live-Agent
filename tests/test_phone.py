@@ -6,7 +6,8 @@ from livekit.api.twirp_client import SipCallError
 from pydantic import SecretStr
 
 from live_agent.config import Settings
-from live_agent.job import Line
+from live_agent.dialer import call_request
+from live_agent.job import Job, Line
 from live_agent.phone import (
     Refused,
     Status,
@@ -114,3 +115,9 @@ def test_silence_means_nobody_picked_up_only_if_the_phone_rang():
     error = api.TwirpError("canceled", "sip request timed out", status=408)
     assert failure(error, rang=True) == Status.NO_ANSWER
     assert failure(error, rang=False) == Status.FAILED
+
+
+@pytest.mark.parametrize(("host", "header"), [("sip.telnyx.com:5061", "me"), ("example.pstn.twilio.com", None)])
+def test_telnyx_is_told_whose_call_it_is(host, header):
+    job = Job(channel="phone", number=NUMBER, line=Line(host=host, username="me", password="x", caller_id=NUMBER))
+    assert call_request(config(), job, "room").headers.get("X-Telnyx-Username") == header

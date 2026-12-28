@@ -16,7 +16,7 @@ export type Own = { prompt: string; model: Model; line: Line };
 
 const EMPTY: Own = {
   prompt: "",
-  model: { provider: "openai", name: "", api_key: "" },
+  model: { provider: "gemini", name: "", api_key: "" }, // has a free tier and works with both engines,
   line: { host: "", username: "", password: "", caller_id: "" },
 };
 

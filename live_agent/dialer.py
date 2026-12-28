@@ -87,6 +87,10 @@ def call_request(cfg: Settings, job: Job, room: str) -> api.CreateSIPParticipant
         request.trunk.auth_username = job.line.username
         request.trunk.auth_password = job.line.password
         request.sip_number = job.line.caller_id
+        # Telnyx has to know the account from the first message. Otherwise it may take the call for another customer's,
+        # because all calls from LiveKit Cloud come from the same addresses.
+        if job.line.username and job.line.host.split(":")[0].endswith("telnyx.com"):
+            request.headers["X-Telnyx-Username"] = job.line.username
     else:
         request.sip_trunk_id = cfg.sip_trunk_id or ""
     return request

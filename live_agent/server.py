@@ -201,7 +201,7 @@ if WEB.exists():
         if path and file.is_file() and WEB in file.parents:
             return FileResponse(file)
         # An unknown address gets the same page, which says so, with the right status.
-        return FileResponse(WEB / "index.html", status_code=200 if path in ("", "setup", "how") else 404)
+        return FileResponse(WEB / "index.html", status_code=200 if path in ("", "setup", "how", "build") else 404)
 else:
 
     @app.get("/", include_in_schema=False)
