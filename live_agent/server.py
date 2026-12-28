@@ -45,6 +45,7 @@ class Setup(BaseModel):
 class SessionRequest(BaseModel):
     engine: Engine | None = None
     setup: Setup | None = None
+    trial: str | None = Field(default=None, min_length=10, max_length=8000)  # a prompt to try on this site's key
 
 
 class CallRequest(BaseModel):
@@ -104,11 +105,11 @@ def livekit() -> api.LiveKitAPI:
 
 
 async def allowed(request: Request, setup: Setup | None, engine: str | None = None) -> None:
-    """Without open access a visitor needs a prompt and an LLM key that works, except for a trial. Checks are limited,
-    so nobody can use this site to try out a list of stolen keys."""
+    """Without open access a visitor needs a prompt and an LLM key that works. Checks are limited, so nobody
+    can use this site to try out a list of stolen keys."""
     cfg = settings()
     if setup is None:
-        if not cfg.open_access and not (engine == "realtime" and cfg.trials_per_day):
+        if not cfg.open_access:
             raise HTTPException(422, "Add a prompt and an LLM key first.")
         return
     if cfg.seal_key is None:
@@ -124,9 +125,11 @@ async def allowed(request: Request, setup: Setup | None, engine: str | None = No
 
 
 async def count_trial(request: Request) -> None:
-    """A conversation on this deployment's own key. The visitor's limit comes first, so one person who tries again and
-    again doesn't use up everybody's."""
+    """A visitor's prompt on this deployment's own key. The visitor's limit comes first, so one person who tries again
+    and again doesn't use up everybody's."""
     cfg = settings()
+    if not cfg.trials_on:
+        raise HTTPException(422, "Add a prompt and an LLM key first.")
     if not await store().hit(f"trial:{client_ip(request)}", cfg.trials_per_visitor_day, DAY):
         raise HTTPException(429, "Your free trials for today are used up. Add your own key to continue.")
     if not (
@@ -142,7 +145,7 @@ async def options() -> dict[str, object]:
     cfg = settings()
     return {
         "openAccess": cfg.open_access,
-        "trial": bool(cfg.trials_per_day) and not cfg.open_access,
+        "trial": cfg.trials_on,
         "sharedLine": cfg.open_access and cfg.shared_line,
         "ownSetup": cfg.seal_key is not None,
         "countries": [{"code": c, "dial": phonenumbers.country_code_for_region(c)} for c in cfg.phone_countries],
@@ -166,7 +169,8 @@ async def new_session(request: Request, body: SessionRequest | None = None) -> d
     cfg, body = settings(), body or SessionRequest()
     if not await store().hit(f"session:{client_ip(request)}", cfg.sessions_per_hour, HOUR):
         raise HTTPException(429, "That's a lot of conversations for one hour. Try again later.")
-    await allowed(request, body.setup, body.engine or cfg.engine)
+    if body.trial is None:
+        await allowed(request, body.setup, body.engine or cfg.engine)
     try:
         async with livekit() as lk:
             await ongoing(lk)
@@ -174,13 +178,15 @@ async def new_session(request: Request, body: SessionRequest | None = None) -> d
         raise HTTPException(refused.status, str(refused)) from None
     except Exception:
         log.warning("couldn't count the conversations", exc_info=True)  # then let this one try
-    if body.setup is None and not cfg.open_access:
+    if body.trial is not None:
         await count_trial(request)
     if not await store().hit("session:all", cfg.sessions_per_day, DAY):
         raise HTTPException(429, "Today's conversations are used up. Try again tomorrow.")
     room = f"visit-{uuid.uuid4().hex[:10]}"
     job = Job(engine=body.engine, room=room)
-    if body.setup:
+    if body.trial is not None:
+        job.prompt, job.engine = body.trial, "realtime"
+    elif body.setup:
         job.prompt, job.model, job.speech = body.setup.prompt, body.setup.model, body.setup.speech
     return {"serverUrl": cfg.browser_url, "token": room_token(room, speak=True, job=job), "room": room}
 

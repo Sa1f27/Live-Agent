@@ -2,7 +2,7 @@ export type Engine = "realtime" | "cascade";
 export type Provider = { id: string; label: string; model: string; keys: string; hears: string; speaks: string }; // an LLM and the two ends of its stack
 export type Options = {
   openAccess: boolean; // anyone may use the site's own agent, keys and number
-  trial?: boolean; // the browser call works without a key, on the site's own agent and with limits
+  trial?: boolean; // a prompt can be tried in the browser without a key, with limits
   sharedLine: boolean; // the site has a phone number for visitors
   ownSetup: boolean; // visitors may bring their own prompt, LLM key and phone line
   countries: { code: string; dial: number }[];
@@ -53,7 +53,7 @@ export const SPEECH = ["deepgram", "cartesia", "fishaudio", "inworld"];
 export type Missing = "agent" | "line" | "gemini";
 export function missing(options: Options, own: Own, call: Engine | "phone"): Missing | null {
   if (!hasAgent(own)) {
-    if (!options.openAccess && !(options.trial && call === "realtime")) return "agent";
+    if (!options.openAccess) return "agent";
   } else if (!llmOf(own, call === "realtime" ? call : "cascade", options)) return "gemini";
   if (call === "phone") return hasLine(own) || options.sharedLine ? null : "line";
   return null;
@@ -80,6 +80,7 @@ function setup(own: Own, engine: Engine, options: Options) {
 export const getOptions = () => request<Options>("/api/options");
 export const checkSetup = (own: Own, options: Options) => request<{ ok: boolean }>("/api/check", setup(own, own.engine, options));
 export const startSession = (engine: Engine, own: Own, options: Options) => request<Session>("/api/session", { engine, setup: setup(own, engine, options) });
+export const startTrial = (prompt: string) => request<Session>("/api/session", { trial: prompt });
 // The phone always runs three models: telling a person from a voicemail needs the words.
 export const startCall = (number: string, own: Own, options: Options) =>
   request<Session>("/api/call", { number, consent: true, setup: setup(own, "cascade", options), line: hasLine(own) ? own.line : undefined });

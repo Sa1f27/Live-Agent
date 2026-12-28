@@ -1,5 +1,5 @@
 import { Check } from "lucide-react";
-import { useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type ComponentProps, type FormEvent, type ReactNode } from "react";
 import { checkSetup, hasAgent, hasLine, loadOwn, saveOwn, type Engine, type Line, type Missing, type Options, type Own } from "../api";
 import { KeyGuide, LineGuide, SPEECH_KEYS, speechName } from "../components/Guide";
 import { Header } from "../components/Header";
@@ -63,13 +63,17 @@ function Panel({ id, title, hint, tone, children }: { id: string; title: string;
   );
 }
 
-export function Setup({ options }: { options: Options | null }) {
+type Props = { options: Options | null; starting: boolean; problem?: string; onTrial: (prompt: string) => void };
+
+export function Setup({ options, starting, problem, onTrial }: Props) {
+  const instructions = useRef<HTMLTextAreaElement>(null);
   const [saved, setSaved] = useState(loadOwn);
   const query = new URLSearchParams(window.location.search);
   const why = query.get("for") as Missing | null;
   const [own, setOwn] = useState<Own>(() => ({ ...saved, engine: (query.get("engine") as Engine | null) ?? saved.engine }));
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [wrong, setWrong] = useState("");
+  const error = wrong || problem;
 
   const { prompt, engine, keys, line } = own;
   const providers = options?.providers ?? [];
@@ -100,15 +104,22 @@ export function Setup({ options }: { options: Options | null }) {
     if (!options) return;
     const complete = { ...own, prompt: prompt.trim() };
     setBusy(true);
-    setError("");
+    setWrong("");
     try {
       await checkSetup(complete, options);
       saveOwn(complete);
       go("/");
     } catch (reason) {
-      setError((reason as Error).message);
+      setWrong((reason as Error).message);
       setBusy(false);
     }
+  };
+  // The prompt is kept in this tab, so it is still here after the call.
+  const tryOut = () => {
+    if (!instructions.current?.reportValidity()) return;
+    setWrong("");
+    saveOwn({ ...saved, prompt: prompt.trim() });
+    onTrial(prompt.trim());
   };
   const clear = () => {
     saveOwn(null);
@@ -148,6 +159,7 @@ export function Setup({ options }: { options: Options | null }) {
                     )}
                   </div>
                   <textarea
+                    ref={instructions}
                     id="prompt"
                     required
                     minLength={10}
@@ -225,7 +237,12 @@ export function Setup({ options }: { options: Options | null }) {
                     Remove my details
                   </button>
                 )}
-                <button disabled={busy || !options} className="action min-w-40 bg-pink text-white">
+                {options?.trial && !hasAgent(saved) && (
+                  <button type="button" onClick={tryOut} disabled={busy || starting} title={`One browser call, up to ${Math.round(options.seconds / 60)} minutes`} className="action border border-ink">
+                    {starting ? "Connecting" : "Try without a key"}
+                  </button>
+                )}
+                <button disabled={busy || starting || !options} className="action min-w-40 bg-pink text-white">
                   {busy ? "Checking the key" : "Save"}
                 </button>
               </div>

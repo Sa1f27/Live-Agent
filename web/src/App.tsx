@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { getOptions, loadOwn, missing, startCall, startSession, type Engine, type Options, type Session } from "./api";
+import { getOptions, loadOwn, missing, startCall, startSession, startTrial, type Engine, type Options, type Session } from "./api";
 import type { Outcome } from "./call/Script";
 import type { Channel } from "./call/useCall";
 import { Build } from "./pages/Build";
@@ -15,7 +15,7 @@ import { go, usePath } from "./router";
 const loadCall = () => import("./call/CallScreen");
 const Call = lazy(loadCall);
 
-type Request = { channel: "web"; engine: Engine } | { channel: "phone"; number: string };
+type Request = { channel: "web"; engine: Engine; trial?: string } | { channel: "phone"; number: string };
 // Apps such as LinkedIn open links in a browser of their own, which may not let a page use the microphone.
 const IN_APP = /LinkedInApp|FBAN|FBAV|Instagram|; wv\)/i.test(navigator.userAgent);
 const BLOCKED = IN_APP
@@ -35,7 +35,7 @@ export function App() {
   const [options, setOptions] = useState<Options | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [number, setNumber] = useState<string | null>(null); // kept while the visitor is on the setup page
-  const [error, setError] = useState<{ channel: Channel; text: string } | null>(null);
+  const [error, setError] = useState<{ channel: Channel; text: string; trial?: boolean } | null>(null);
 
   useEffect(() => {
     getOptions().then(setOptions, () => setError({ channel: "web", text: "The service isn't answering. Reload the page in a minute." }));
@@ -53,7 +53,8 @@ export function App() {
     const own = loadOwn();
     // Without a prompt, a key or a line there is no call to start: ask for them instead.
     if (!options) return;
-    const needs = missing(options, own, request.channel === "phone" ? "phone" : request.engine);
+    const trial = request.channel === "web" ? request.trial : undefined;
+    const needs = trial ? null : missing(options, own, request.channel === "phone" ? "phone" : request.engine);
     if (needs) {
       setPhase({ kind: "idle" });
       go(`/setup?for=${needs}${request.channel === "web" ? `&engine=${request.engine}` : ""}`);
@@ -69,7 +70,7 @@ export function App() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
       }
-      const session = request.channel === "web" ? await startSession(request.engine, own, options) : await startCall(request.number, own, options);
+      const session = trial ? await startTrial(trial) : request.channel === "web" ? await startSession(request.engine, own, options) : await startCall(request.number, own, options);
       setPhase({ kind: "live", session, request });
     } catch (e) {
       const name = e instanceof DOMException ? e.name : "";
@@ -81,7 +82,7 @@ export function App() {
             : name === "NotReadableError"
               ? "Another app is using the microphone. Close it and start again."
               : (e as Error).message;
-      setError({ channel: request.channel, text });
+      setError({ channel: request.channel, text, trial: Boolean(trial) });
       setPhase({ kind: "idle" });
     }
   };
@@ -110,7 +111,10 @@ export function App() {
       />
     );
   }
-  if (path === "/setup") return <Setup options={options} />;
+  if (path === "/setup") {
+    const onTrial = (prompt: string) => void start({ channel: "web", engine: "realtime", trial: prompt });
+    return <Setup options={options} starting={phase.kind === "starting"} problem={error?.trial ? error.text : undefined} onTrial={onTrial} />;
+  }
   if (path === "/history") return <History />;
   if (path === "/how") return <How />;
   if (path === "/build") return <Build />;
@@ -119,7 +123,7 @@ export function App() {
     <Start
       options={options}
       starting={phase.kind === "starting" ? phase.channel : null}
-      error={error}
+      error={error?.trial ? null : error}
       number={number}
       onNumber={setNumber}
       onBrowser={(engine) => void start({ channel: "web", engine })}

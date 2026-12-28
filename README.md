@@ -88,8 +88,8 @@ account, so a call ends after five minutes and there are limits per visitor and 
 
 ### Let visitors try it without a key
 
-`TRIALS_PER_DAY=10` on the website lets ten visitors a day talk to your persona in the browser on Gemini Live, with your
-key and for at most five minutes. There is also a limit per visitor and per month (`live_agent/config.py`).
+`TRIALS_PER_DAY=10` on the website adds a button to the setup page: ten times a day, a visitor can try a prompt in the
+browser on Gemini Live, with your key and for at most five minutes. There is also a limit per visitor and per month (`live_agent/config.py`).
 
 ### Run your own agent on it
 

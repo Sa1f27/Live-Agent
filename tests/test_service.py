@@ -156,20 +156,27 @@ def test_without_open_access_a_visitor_brings_the_prompt_and_the_key(site):
     assert job and job.prompt == SETUP["prompt"] and job.model and job.model.api_key == "sk-mine-123"
 
 
-def test_a_trial_needs_no_key_and_has_limits(site):
+def test_a_trial_needs_a_prompt_but_no_key_and_has_limits(site):
     client = site(open_access=False, trials_per_day=4, trials_per_visitor_day=2, trusted_proxies=1)
     assert client.get("/api/options").json()["trial"] is True
 
-    def start(visitor: str, engine: str = "realtime"):
-        return client.post("/api/session", json={"engine": engine}, headers={"X-Forwarded-For": visitor})
+    def start(visitor: str, **body: str):
+        body = body or {"trial": "You are a front desk."}
+        return client.post("/api/session", json=body, headers={"X-Forwarded-For": visitor})
 
-    assert start("1.1.1.1", "cascade").status_code == 422  # the three models need the visitor's key
-    assert [start("1.1.1.1").status_code for _ in range(3)] == [200, 200, 429]
+    assert start("1.1.1.1", engine="realtime").status_code == 422  # no prompt, no key
+    first = start("1.1.1.1").json()
+    metadata = claims(first["token"])["roomConfig"]["agents"][0]["metadata"]
+    job = unpack(metadata, KEY, first["room"])
+    assert "front desk" not in metadata
+    assert job and job.prompt == "You are a front desk." and job.engine == "realtime" and job.model is None
+    assert [start("1.1.1.1").status_code for _ in range(2)] == [200, 429]
     assert [start("2.2.2.2").status_code for _ in range(2)] == [200, 200]
     everyone = start("3.3.3.3")
     assert everyone.status_code == 429 and "Today's free trials" in everyone.json()["detail"]
-    assert client.post("/api/call", json={"number": NUMBER, "consent": True}).status_code == 422
-    assert site(open_access=False).post("/api/session", json={"engine": "realtime"}).status_code == 422
+    off = site(open_access=False)
+    assert off.get("/api/options").json()["trial"] is False
+    assert off.post("/api/session", json={"trial": "You are a front desk."}).status_code == 422
 
 
 def test_without_open_access_a_call_needs_the_visitors_agent_and_line(site):

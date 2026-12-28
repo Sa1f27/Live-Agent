@@ -6,7 +6,6 @@ import { SPEECH_KEYS, speechName } from "../components/Guide";
 import { Header } from "../components/Header";
 import { Link } from "../router";
 
-
 /** The two engines in the visitor's own terms: which models would answer, or what is missing. */
 function engines(options: Options | null, own: Own): { id: Engine; name: string; what: string }[] {
   const ready = options && hasAgent(own);
@@ -14,7 +13,7 @@ function engines(options: Options | null, own: Own): { id: Engine; name: string;
   const stack = options?.providers.find((p) => p.id === llm);
   return [
     { id: "realtime", name: "One model", what: ready && !own.keys.gemini ? "Gemini Live. Add a Gemini key." : "Gemini Live, speech to speech." },
-    { id: "cascade", name: "Three models", what: stack ? `${speechName(stack.hears)}, ${stack.label} and ${speechName(stack.speaks)}.` : "Speech to text, an LLM and a voice." },
+    { id: "cascade", name: "Three models", what: stack ? `${speechName(stack.hears)}, ${stack.label} and ${speechName(stack.speaks)}.` : "Needs your own LLM key." },
   ];
 }
 
@@ -47,7 +46,7 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-function Browser({ trial, choices, engine, busy, disabled, error, onStart }: { trial?: number; choices: ReturnType<typeof engines>; engine: Engine; busy: boolean; disabled: boolean; error?: string; onStart: (e: Engine) => void }) {
+function Browser({ choices, engine, busy, disabled, error, onStart }: { choices: ReturnType<typeof engines>; engine: Engine; busy: boolean; disabled: boolean; error?: string; onStart: (e: Engine) => void }) {
   const [choice, setChoice] = useState<Engine | null>(null);
   const selected = choice ?? engine;
   return (
@@ -56,7 +55,7 @@ function Browser({ trial, choices, engine, busy, disabled, error, onStart }: { t
         <h2 id="browser" className="display text-[clamp(2.25rem,min(4.2vw,8svh),4.25rem)]">
           In your browser
         </h2>
-        <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed">{trial ? `Talk to Huzaifah's agent for up to ${trial} minutes, no key needed. He gets a short summary by email.` : "Talk through your microphone."}</p>
+        <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed">Talk through your microphone.</p>
       </div>
       <div className="grid content-end gap-5 lg:row-start-3">
         {error && <Notice>{error}</Notice>}
@@ -177,7 +176,6 @@ type Props = {
 export function Start({ options, starting, error, number, onNumber, onBrowser, onPhone }: Props) {
   const own = loadOwn();
   const ready = hasAgent(own);
-  const trial = !ready && options?.trial;
   const realtime = ready ? own.engine === "realtime" : options?.engine !== "cascade";
   const added = [...(options?.providers ?? []).map((p) => [p.id, p.label]), ...SPEECH_KEYS.map((s) => [s.id, s.label])]
     .filter(([id]) => own.keys[id!])
@@ -197,10 +195,6 @@ export function Start({ options, starting, error, number, onNumber, onBrowser, o
                 <Link href="/setup" className="text-link text-ink">
                   Change the setup
                 </Link>
-              ) : trial ? (
-                <Link href="/setup" className="text-link text-ink">
-                  Set up your agent
-                </Link>
               ) : (
                 <>
                   No key?{" "}
@@ -214,7 +208,6 @@ export function Start({ options, starting, error, number, onNumber, onBrowser, o
         </div>
         <div className="grid flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(5rem,1fr)_auto] low:grid-rows-[auto_minmax(2.5rem,1fr)_auto]">
           <Browser
-            trial={trial ? Math.round(options.seconds / 60) : undefined}
             choices={engines(options, own)}
             engine={realtime ? "realtime" : "cascade"}
             busy={starting === "web"}

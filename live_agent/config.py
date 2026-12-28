@@ -61,9 +61,9 @@ class Settings(BaseSettings):
     # True: anyone may talk to the persona on this deployment's keys and be called from its number.
     open_access: bool = False
 
-    # Without open access: conversations a day, all visitors together, with the persona on this deployment's own Gemini
-    # key, so the site can be tried without a key. In the browser only. 0 turns them off. Set REDIS_URL with it: without
-    # Redis a serverless host forgets the counts.
+    # Conversations a day, all visitors together, with the visitor's prompt on this deployment's own Gemini key, so a
+    # prompt can be tried without a key. In the browser only. 0 turns them off. Needs SEAL_KEY, and REDIS_URL too:
+    # without Redis a serverless host forgets the counts.
     trials_per_day: int = 0
     trials_per_month: int = 120  # 600 of the 1,000 free agent minutes, if every one lasts the full five
     trials_per_visitor_day: int = 3
@@ -92,6 +92,10 @@ class Settings(BaseSettings):
     @property
     def browser_url(self) -> str:
         return self.public_livekit_url or self.livekit_url
+
+    @property
+    def trials_on(self) -> bool:
+        return bool(self.trials_per_day and self.seal_key)
 
     @property
     def shared_line(self) -> bool:
