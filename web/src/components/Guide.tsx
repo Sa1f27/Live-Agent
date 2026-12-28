@@ -43,6 +43,10 @@ const CARRIERS: Carrier[] = [
 ];
 
 // The button's name where the provider's guide gives one, and what a key costs.
+export const SPEECH_KEYS = [
+  { id: "deepgram", label: "Deepgram", keys: "https://console.deepgram.com" },
+  { id: "cartesia", label: "Cartesia", keys: "https://play.cartesia.ai/keys" },
+];
 const KEYS: Record<string, { button?: string; note: string }> = {
   gemini: { button: "Create API key", note: "Has a free tier, and works with both voice engines." },
   groq: { note: "Has a free plan." },
@@ -51,6 +55,8 @@ const KEYS: Record<string, { button?: string; note: string }> = {
   deepseek: { note: "Usage is paid from your balance." },
   xai: { note: "Add credit to the account first." },
   mistral: { button: "New key", note: "Needs a plan with API access." },
+  deepgram: { button: "Create a new API key", note: "New accounts start with free credit." },
+  cartesia: { note: "Has a free plan." },
   openrouter: { note: "Models that end in :free need no credit. Others do." },
 };
 
@@ -110,19 +116,41 @@ const Open = ({ href, children }: { href: string; children: ReactNode }) => (
   </a>
 );
 
-export function KeyGuide({ provider }: { provider: { id: string; label: string; keys: string } }) {
-  const { button, note } = KEYS[provider.id] ?? { note: "" };
+/** How to get the keys of the chosen stack. */
+export function KeyGuide({ providers }: { providers: { id: string; label: string; keys: string }[] }) {
+  const one = providers.length === 1 ? providers[0] : undefined;
   return (
-    <Guide label="How to get a key" title={`Get a key from ${provider.label}`}>
+    <Guide label={one ? "How to get a key" : "How to get the keys"} title={one ? `Get a key from ${one.label}` : "Get the keys"}>
       <Steps
         steps={[
-          { text: `Open the key page of ${provider.label} and sign in or create an account.` },
-          { text: button ? `Press "${button}" and give the key a name.` : "Create a new key and give it a name." },
-          { text: "Copy the key right away. Many providers show it only once.", fills: "API key" },
+          { text: one ? `Open the key page of ${one.label} and sign in or create an account.` : "Open the provider's key page and sign in or create an account." },
+          { text: one && KEYS[one.id]?.button ? `Press "${KEYS[one.id]!.button}" and give the key a name.` : "Create a new key and give it a name." },
+          { text: "Copy the key right away. Many providers show it only once.", fills: one ? `${one.label} key` : undefined },
         ]}
       />
-      {note && <p className="mt-7 border-t border-line pt-5 leading-relaxed text-muted">{note}</p>}
-      <Open href={provider.keys}>Open {provider.label}</Open>
+      {one ? (
+        <>
+          {KEYS[one.id]?.note && <p className="mt-7 border-t border-line pt-5 leading-relaxed text-muted">{KEYS[one.id]!.note}</p>}
+          <Open href={one.keys}>Open {one.label}</Open>
+        </>
+      ) : (
+        <ul className="mt-7">
+          {providers.map((p) => (
+            <li key={p.id} className="flex items-center justify-between gap-6 border-t border-line py-4">
+              <span>
+                <span className="font-semibold">{p.label}</span>
+                <span className="mt-0.5 block text-[0.9375rem] text-muted">
+                  {SPEECH_KEYS.some((s) => s.id === p.id) && "Optional. "}
+                  {KEYS[p.id]?.note}
+                </span>
+              </span>
+              <a href={p.keys} target="_blank" rel="noreferrer" className="text-link shrink-0 py-2">
+                Open
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
     </Guide>
   );
 }

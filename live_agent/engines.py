@@ -11,18 +11,21 @@ cascade:  speech-to-text, an LLM and text-to-speech. Each stage is swappable and
 from typing import Any
 
 from google.genai import types
-from livekit.agents import inference, llm
-from livekit.plugins import google, openai, silero
+from livekit.agents import NOT_GIVEN, inference, llm
+from livekit.plugins import cartesia, deepgram, google, openai, silero
 
 from .config import Settings
-from .providers import PROVIDERS, Model
+from .providers import PROVIDERS, Model, Speech
 
 
 def language_model(cfg: Settings, model: Model | None = None) -> llm.LLM:
     """The visitor's LLM, else the deployment's own, else LiveKit Inference."""
     if model:
         # No temperature: some of the models visitors can choose refuse it.
-        return openai.LLM(model=model.name, api_key=model.api_key, base_url=PROVIDERS[model.provider].url)
+        provider = PROVIDERS[model.provider]
+        return openai.LLM(
+            model=model.name, api_key=model.api_key, base_url=provider.url, extra_body=provider.extra or NOT_GIVEN
+        )
     if cfg.llm_api_key and cfg.llm_api_key.get_secret_value():
         return openai.LLM(
             model=cfg.llm_model,
@@ -34,9 +37,13 @@ def language_model(cfg: Settings, model: Model | None = None) -> llm.LLM:
 
 
 def session_options(
-    cfg: Settings, vad: silero.VAD, engine: str | None = None, model: Model | None = None
+    cfg: Settings,
+    vad: silero.VAD,
+    engine: str | None = None,
+    model: Model | None = None,
+    speech: Speech | None = None,
 ) -> dict[str, Any]:
-    """Keyword arguments for AgentSession: the given engine or the configured one, on the visitor's LLM if any."""
+    """Keyword arguments for AgentSession: the given engine or the configured one, on the visitor's keys if any."""
     engine = engine or cfg.engine
     if engine == "realtime":
         own_key = cfg.google_api_key.get_secret_value() if cfg.google_api_key else None
@@ -59,10 +66,15 @@ def session_options(
     if engine == "text":
         return {"llm": answers}
 
+    own = speech or Speech()
     return {
-        "stt": inference.STT(model=cfg.cascade_stt, language="en"),
+        "stt": deepgram.STT(model=cfg.cascade_stt.removeprefix("deepgram/"), language="en", api_key=own.deepgram)
+        if own.deepgram
+        else inference.STT(model=cfg.cascade_stt, language="en"),
         "llm": answers,
-        "tts": inference.TTS(model=cfg.cascade_tts),
+        "tts": cartesia.TTS(model=cfg.cascade_tts.removeprefix("cartesia/"), api_key=own.cartesia)
+        if own.cartesia
+        else inference.TTS(model=cfg.cascade_tts),
         "vad": vad,
         "turn_handling": {
             "turn_detection": inference.TurnDetector(),

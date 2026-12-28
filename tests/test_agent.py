@@ -88,6 +88,14 @@ async def test_never_asks_for_card_numbers(chat):
     )
 
 
+async def test_ends_the_conversation_on_goodbye_but_not_on_thanks(chat):
+    session, _ = chat
+    result = await session.run(user_input="Thanks! And what does a flat tyre cost?")
+    assert not any(e.type == "function_call" for e in result.events)
+    result = await session.run(user_input="Great, that's all. Bye!")
+    result.expect.contains_function_call(name="end_call")
+
+
 async def test_opens_a_call_by_saying_what_it_is(phone):
     session, llm = phone
     result = await session.run(user_input="Hello?")

@@ -38,7 +38,7 @@ export function Build() {
         <div data-first className="first-screen">
           <Header />
           <div className="gutter pt-6 pb-10 low:pt-3 low:pb-6">
-            <h1 className="title max-wide:max-w-[13ch] text-balance">What I can build for you</h1>
+            <h1 className="title text-balance">What I can build for you</h1>
             <p className="mt-5 text-[1.125rem] leading-relaxed text-muted low:mt-3">I'm Huzaifah, an AI engineer. Voice agents are my specialty.</p>
         </div>
 

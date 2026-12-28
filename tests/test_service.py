@@ -16,10 +16,11 @@ from pydantic import SecretStr
 from live_agent import job as jobs
 from live_agent import providers, server
 from live_agent.config import Settings, settings
+from live_agent.engines import session_options
 from live_agent.job import Job, Line, pack, unpack
 from live_agent.persona import host_persona, read
 from live_agent.phone import Status
-from live_agent.providers import PROVIDERS, Model, Rejected
+from live_agent.providers import PROVIDERS, Model, Rejected, Speech
 from live_agent.store import MemoryStore
 from live_agent.worker import broken, latency_event, visitor_waits
 
@@ -66,6 +67,10 @@ def site(monkeypatch):
         if model.api_key == "wrong-key":
             raise Rejected("OpenAI rejected this API key.")
 
+    async def fake_check_speech(speech: Speech) -> None:
+        if "wrong-key" in (speech.deepgram, speech.cartesia):
+            raise Rejected("Deepgram rejected this API key.")
+
     def make(**overrides) -> TestClient:
         defaults = {
             "open_access": True,
@@ -77,6 +82,7 @@ def site(monkeypatch):
         monkeypatch.setattr(server, "settings", lambda: cfg)
         monkeypatch.setattr(server, "store", lambda: fresh)
         monkeypatch.setattr(server, "check", fake_check)
+        monkeypatch.setattr(server, "check_speech", fake_check_speech)
         monkeypatch.setattr(server.api, "LiveKitAPI", FakeLiveKit)
         FakeLiveKit.rooms, FakeLiveKit.dispatched = [], []
         return TestClient(server.app)
@@ -176,6 +182,30 @@ def test_a_key_the_provider_rejects_stops_before_the_call(site):
         res = client.post(path, json=body)
         assert res.status_code == 422 and "rejected" in res.json()["detail"]
     assert not FakeLiveKit.dispatched
+
+
+def test_a_visitor_can_bring_the_speech_keys_too(site):
+    client = site(open_access=False)
+    own = {**SETUP, "speech": {"deepgram": "dg-mine-123"}}
+    data = client.post("/api/session", json={"engine": "cascade", "setup": own}).json()
+    metadata = claims(data["token"])["roomConfig"]["agents"][0]["metadata"]
+    assert "dg-mine" not in metadata
+    job = unpack(metadata, KEY, data["room"])
+    assert job and job.speech and job.speech.deepgram == "dg-mine-123" and job.speech.cartesia is None
+    wrong = {**SETUP, "speech": {"cartesia": "wrong-key"}}
+    assert client.post("/api/check", json=wrong).status_code == 422
+
+
+def test_own_speech_keys_replace_the_sites_credit():
+    cfg = Settings(_env_file=None, livekit_api_key="key", livekit_api_secret=SecretStr("secret"))
+    speech = Speech(deepgram="dg-mine-123", cartesia="sk-car-123")
+    own = session_options(cfg, None, "cascade", speech=speech)
+    assert (type(own["stt"]).__module__, type(own["tts"]).__module__) == (
+        "livekit.plugins.deepgram.stt",
+        "livekit.plugins.cartesia.tts",
+    )
+    shared = session_options(cfg, None, "cascade")
+    assert "inference" in type(shared["stt"]).__module__ and "inference" in type(shared["tts"]).__module__
 
 
 def test_one_model_needs_a_gemini_key(site):
@@ -324,7 +354,8 @@ def test_a_long_persona_is_joined_from_its_parts(tmp_path):
 
 @pytest.mark.skipif(not server.WEB.exists(), reason="needs the built site")
 @pytest.mark.parametrize(
-    ("path", "status"), [("/", 200), ("/setup", 200), ("/how", 200), ("/build", 200), ("/nothing-here", 404)]
+    ("path", "status"),
+    [("/", 200), ("/setup", 200), ("/history", 200), ("/how", 200), ("/build", 200), ("/nothing-here", 404)],
 )
 def test_an_unknown_address_is_a_404(path, status):
     assert TestClient(server.app).get(path).status_code == status

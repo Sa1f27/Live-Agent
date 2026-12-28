@@ -106,6 +106,12 @@ This conversation is a phone call that you placed, because this person entered t
 """
 
 
+WEB_RULES = """
+When they say goodbye or clearly have nothing more to ask, call end_call: it ends the conversation on their page. A
+"thank you" or a pause alone is not a goodbye.
+"""
+
+
 def screener(p: Persona) -> str:
     return (
         "An automated call screener is asking who is calling. Answer it with this sentence and nothing else: "
@@ -127,8 +133,7 @@ def build_instructions(p: Persona, *, phone: bool, looks_up: bool) -> str:
         parts.append("Projects: " + ", ".join(q.title for q in p.projects) + ".")
         parts.append(LOOK_UP if looks_up else KNOWN + "\n".join(f"{q.title}: {q.facts}" for q in p.projects))
     parts.append(STYLE)
-    if phone:
-        parts.append(phone_rules(p))
+    parts.append(phone_rules(p) if phone else WEB_RULES)
     parts.append(VISITOR_RULES if p.visitors else HOST_RULES + (CONTACT if p.email else ""))
     return "\n\n".join(part.strip() for part in parts)
 
@@ -261,15 +266,16 @@ def contact_tool(p: Persona):
 
 
 class VoiceAgent(Agent):
-    """The same agent on both channels. On the phone it can also hang up, and it waits for "hello"."""
+    """The same agent on both channels. On the phone it waits for "hello" and can block the number."""
 
     def __init__(self, persona: Persona, channel: Literal["web", "phone"] = "web", *, looks_up: bool = True) -> None:
         phone = channel == "phone"
         self._persona = persona
         self._looks_up = looks_up and not phone and bool(persona.projects)
-        tools: list = []
+        # Ending the call closes the room, which hangs up the phone or takes the page to the end of the call.
+        tools: list = [EndCallTool(end_instructions="Say goodbye in two or three words, once.", ignore_on_enter=True)]
         if phone:
-            tools += [EndCallTool(end_instructions="Say goodbye in two or three words, once."), do_not_call]
+            tools.append(do_not_call)
         if self._looks_up:
             tools.append(project_tool(persona))
         if persona.email:

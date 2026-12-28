@@ -11,7 +11,7 @@
   },
   "rewrites": [
     { "source": "/api/(.*)", "destination": "/api/index" },
-    { "source": "/(setup|how|build)", "destination": "/index.html" }
+    { "source": "/(setup|history|how|build)", "destination": "/index.html" }
   ],
   "headers": [
     {

@@ -14,7 +14,7 @@ from typing import Literal
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 
-from .providers import Model
+from .providers import Model, Speech
 
 SEAL_SECONDS = 120
 
@@ -38,10 +38,11 @@ class Job(BaseModel):
     line: Line | None = None  # None: the deployment's own trunk
     prompt: str | None = Field(default=None, repr=False)  # None: the persona of whoever runs this
     model: Model | None = None  # None: the deployment's own LLM
+    speech: Speech | None = None  # None: LiveKit Inference, on the deployment's credit
 
     @property
     def private(self) -> bool:
-        return bool(self.number or self.line or self.prompt or self.model)
+        return bool(self.number or self.line or self.prompt or self.model or self.speech)
 
 
 def _box(key: SecretStr) -> Fernet:

@@ -2,7 +2,8 @@ import { Link, usePath } from "../router";
 
 const PAGES = [
   ["/", "Talk"],
-  ["/setup", "Your setup"],
+  ["/setup", "Setup"],
+  ["/history", "History"],
   ["/how", "How it works"],
   ["/build", "What I build"],
 ] as const;

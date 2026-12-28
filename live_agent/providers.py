@@ -1,7 +1,9 @@
 """The LLM providers a visitor's key can be for. Keys only ever go to these fixed addresses, never to one typed into a
 form. All of them speak the OpenAI API, so one client covers them."""
 
-from typing import Literal
+import asyncio
+import difflib
+from typing import Any, Literal
 
 import aiohttp
 from pydantic import BaseModel, Field
@@ -14,6 +16,7 @@ class Provider(BaseModel):
     url: str
     model: str  # suggested: quick to its first word, which matters more on a call than depth
     keys: str  # where to get a key
+    extra: dict[str, Any] = {}  # added to every request
 
 
 PROVIDERS: dict[Name, Provider] = {
@@ -38,8 +41,9 @@ PROVIDERS: dict[Name, Provider] = {
     "deepseek": Provider(
         label="DeepSeek",
         url="https://api.deepseek.com",
-        model="deepseek-v4-flash",
+        model="deepseek-flash",
         keys="https://platform.deepseek.com/api_keys",
+        extra={"thinking": {"type": "disabled"}},  # it thinks by default, a second of silence before each reply
     ),
     "groq": Provider(
         label="Groq",
@@ -71,6 +75,13 @@ class Model(BaseModel):
     api_key: str = Field(min_length=8, max_length=400, repr=False)
 
 
+class Speech(BaseModel):
+    """A visitor's own keys for the two ends of the cascade. Without one, that end runs on this deployment's credit."""
+
+    deepgram: str | None = Field(default=None, min_length=8, max_length=400, repr=False)
+    cartesia: str | None = Field(default=None, min_length=8, max_length=400, repr=False)
+
+
 class Rejected(Exception):
     """The provider doesn't accept the key or the model. The message is shown to the visitor."""
 
@@ -99,4 +110,30 @@ async def check(model: Model) -> None:
     except (aiohttp.ClientError, TimeoutError, KeyError, TypeError, ValueError):
         return
     if listed and model.name not in listed:
-        raise Rejected(f"{provider.label} has no model called {model.name} for this key. Check the name.")
+        close = difflib.get_close_matches(model.name, sorted(listed), n=2, cutoff=0.4)
+        hint = f"Try {' or '.join(close)}." if close else "Check the name."
+        raise Rejected(f"{provider.label} has no model called {model.name} for this key. {hint}")
+
+
+async def check_speech(speech: Speech) -> None:
+    """The same question for the speech keys."""
+    asked = [
+        ("Deepgram", "https://api.deepgram.com/v1/projects", {"Authorization": f"Token {speech.deepgram}"}),
+        (
+            "Cartesia",
+            "https://api.cartesia.ai/voices?limit=1",
+            {"Authorization": f"Bearer {speech.cartesia}", "Cartesia-Version": "2025-04-16"},
+        ),
+    ]
+    given = [entry for entry, key in zip(asked, (speech.deepgram, speech.cartesia), strict=True) if key]
+
+    async def ask(name: str, url: str, headers: dict[str, str]) -> None:
+        try:
+            async with http.get(url, headers=headers) as res:
+                if res.status in (400, 401, 403):
+                    raise Rejected(f"{name} rejected this API key. Check it and try again.")
+        except (aiohttp.ClientError, TimeoutError):
+            return  # their problem, not the key's
+
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=8)) as http:
+        await asyncio.gather(*(ask(*entry) for entry in given))

@@ -6,6 +6,7 @@ POST /api/call     a phone call: the agent is dispatched to dial the number, and
 Run locally with `uv run uvicorn live_agent.server:app --port 8020`.
 """
 
+import asyncio
 import logging
 import uuid
 from datetime import timedelta
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field
 from .config import settings
 from .job import Engine, Job, Line, pack
 from .phone import DAY, HOUR, Refused, authorize, check_line
-from .providers import PROVIDERS, Model, Rejected, check
+from .providers import PROVIDERS, Model, Rejected, Speech, check, check_speech
 from .store import store
 
 log = logging.getLogger("live-agent")
@@ -34,10 +35,11 @@ app = FastAPI(title="Live Agent", docs_url=None, redoc_url=None)
 
 
 class Setup(BaseModel):
-    """What a visitor brings: who the agent is and the LLM it thinks with."""
+    """What a visitor brings: who the agent is, the LLM it thinks with and, if they like, its ears and voice."""
 
     prompt: str = Field(min_length=10, max_length=8000)
     model: Model
+    speech: Speech | None = None
 
 
 class SessionRequest(BaseModel):
@@ -116,7 +118,7 @@ async def allowed(request: Request, setup: Setup | None, engine: str | None = No
     if not await store().hit(f"check:{client_ip(request)}", 30, HOUR):
         raise HTTPException(429, "That's a lot of tries for one hour. Try again later.")
     try:
-        await check(setup.model)
+        await asyncio.gather(check(setup.model), check_speech(setup.speech or Speech()))
     except Rejected as rejected:
         raise HTTPException(422, str(rejected)) from None
 
@@ -130,7 +132,7 @@ async def options() -> dict[str, object]:
         "sharedLine": cfg.open_access and cfg.shared_line,
         "ownSetup": cfg.seal_key is not None,
         "countries": [{"code": c, "dial": phonenumbers.country_code_for_region(c)} for c in cfg.phone_countries],
-        "providers": [{"id": name, **p.model_dump(exclude={"url"})} for name, p in PROVIDERS.items()],
+        "providers": [{"id": name, **p.model_dump(exclude={"url", "extra"})} for name, p in PROVIDERS.items()],
         "engine": cfg.engine,
         "seconds": cfg.max_session_seconds,
     }
@@ -163,7 +165,7 @@ async def new_session(request: Request, body: SessionRequest | None = None) -> d
     room = f"visit-{uuid.uuid4().hex[:10]}"
     job = Job(engine=body.engine, room=room)
     if body.setup:
-        job.prompt, job.model = body.setup.prompt, body.setup.model
+        job.prompt, job.model, job.speech = body.setup.prompt, body.setup.model, body.setup.speech
     return {"serverUrl": cfg.browser_url, "token": room_token(room, speak=True, job=job), "room": room}
 
 
@@ -183,7 +185,7 @@ async def new_call(request: Request, body: CallRequest) -> dict[str, str]:
             room = f"call-{uuid.uuid4().hex[:10]}"
             job = Job(channel="phone", room=room, number=number, line=line)
             if body.setup:
-                job.prompt, job.model = body.setup.prompt, body.setup.model
+                job.prompt, job.model, job.speech = body.setup.prompt, body.setup.model, body.setup.speech
             await lk.agent_dispatch.create_dispatch(
                 api.CreateAgentDispatchRequest(agent_name=cfg.agent_name, room=room, metadata=pack(job, cfg.seal_key))
             )
@@ -221,7 +223,9 @@ if WEB.exists():
         if path and file.is_file() and WEB in file.parents:
             return FileResponse(file)
         # An unknown address gets the same page, which says so, with the right status.
-        return FileResponse(WEB / "index.html", status_code=200 if path in ("", "setup", "how", "build") else 404)
+        return FileResponse(
+            WEB / "index.html", status_code=200 if path in ("", "setup", "history", "how", "build") else 404
+        )
 else:
 
     @app.get("/", include_in_schema=False)

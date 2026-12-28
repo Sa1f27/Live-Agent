@@ -4,10 +4,12 @@ import type { Outcome } from "./call/Script";
 import type { Channel } from "./call/useCall";
 import { Build } from "./pages/Build";
 import { Ended } from "./pages/Ended";
+import { History } from "./pages/History";
 import { How } from "./pages/How";
 import { NotFound } from "./pages/Problem";
 import { Setup } from "./pages/Setup";
 import { Start } from "./pages/Start";
+import { remember } from "./history";
 import { go, usePath } from "./router";
 
 const loadCall = () => import("./call/CallScreen");
@@ -26,7 +28,7 @@ type Phase =
   | { kind: "live"; session: Session; request: Request }
   | { kind: "ended"; outcome: Outcome; request: Request };
 
-const TITLES: Record<string, string> = { "/setup": "Your setup", "/how": "How it works", "/build": "What I can build for you" };
+const TITLES: Record<string, string> = { "/setup": "Your setup", "/history": "History", "/how": "How it works", "/build": "What I can build for you" };
 
 export function App() {
   const path = usePath();
@@ -42,13 +44,19 @@ export function App() {
     document.title = path in TITLES ? `${TITLES[path]} | Live Agent` : path !== "/" ? "Page not found | Live Agent" : "Live Agent: call your own voice agent";
   }, [path]);
 
+  const end = (outcome: Outcome, request: Request) => {
+    remember(request.channel, outcome, request.channel === "phone" ? request.number : undefined);
+    setPhase({ kind: "ended", outcome, request });
+  };
+
   const start = async (request: Request) => {
     const own = loadOwn();
     // Without a prompt, a key or a line there is no call to start: ask for them instead.
-    const needs = options && missing(options, own, request.channel === "phone" ? "phone" : request.engine);
+    if (!options) return;
+    const needs = missing(options, own, request.channel === "phone" ? "phone" : request.engine);
     if (needs) {
       setPhase({ kind: "idle" });
-      go(`/setup?for=${needs}`);
+      go(`/setup?for=${needs}${request.channel === "web" ? `&engine=${request.engine}` : ""}`);
       return;
     }
     setError(null);
@@ -61,7 +69,7 @@ export function App() {
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
       }
-      const session = request.channel === "web" ? await startSession(request.engine, own) : await startCall(request.number, own);
+      const session = request.channel === "web" ? await startSession(request.engine, own, options) : await startCall(request.number, own, options);
       setPhase({ kind: "live", session, request });
     } catch (e) {
       const name = e instanceof DOMException ? e.name : "";
@@ -87,7 +95,7 @@ export function App() {
           channel={request.channel}
           number={request.channel === "phone" ? request.number : undefined}
           limit={options?.seconds ?? 300}
-          onEnd={(outcome) => setPhase({ kind: "ended", outcome, request })}
+          onEnd={(outcome) => end(outcome, request)}
         />
       </Suspense>
     );
@@ -103,6 +111,7 @@ export function App() {
     );
   }
   if (path === "/setup") return <Setup options={options} />;
+  if (path === "/history") return <History />;
   if (path === "/how") return <How />;
   if (path === "/build") return <Build />;
   if (path !== "/") return <NotFound />;

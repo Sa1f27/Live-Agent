@@ -37,7 +37,7 @@ bring an LLM key, and a phone line if it should call you. Every reply is timed.
 | OpenAI | `gpt-4.1-mini` |
 | Google Gemini | `gemini-3.1-flash-lite` |
 | Anthropic Claude | `claude-haiku-5-5` |
-| DeepSeek | `deepseek-v4-flash` |
+| DeepSeek | `deepseek-flash` |
 | Groq | `openai/gpt-oss-120b` |
 | xAI Grok | `grok-4.3` |
 | Mistral | `mistral-5-flash` |
@@ -63,6 +63,7 @@ phone     POST /api/call ─> checks ─> agent joins and dials ─ SIP trunk �
 - **Private details travel sealed.** Prompts, phone numbers, SIP passwords and keys are encrypted on their way to the
   agent, work for two minutes and in one room only. They are never stored, and a call on a visitor's prompt is neither
   recorded nor summarised.
+- **The history belongs to the visitor.** Past conversations are kept in their own browser for 7 days, not on a server.
 
 ### What stops misuse
 

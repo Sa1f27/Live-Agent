@@ -1,14 +1,21 @@
 import { Mic, Phone } from "lucide-react";
 import { useState, type FormEvent, type ReactNode } from "react";
-import { hasAgent, hasLine, loadOwn, missing, type Engine, type Options } from "../api";
+import { hasAgent, hasLine, llmOf, loadOwn, missing, SPEECH, type Engine, type Options, type Own } from "../api";
 import type { Channel } from "../call/useCall";
 import { Header } from "../components/Header";
 import { Link } from "../router";
 
-const ENGINES: { id: Engine; name: string; what: string }[] = [
-  { id: "realtime", name: "One model", what: "Gemini Live, speech to speech." },
-  { id: "cascade", name: "Three models", what: "Deepgram, your LLM and Cartesia." },
-];
+const label = (options: Options | null, id: string | null) => options?.providers.find((p) => p.id === id)?.label;
+
+/** The two engines in the visitor's own terms: which models would answer, or what is missing. */
+function engines(options: Options | null, own: Own): { id: Engine; name: string; what: string }[] {
+  const ready = options && hasAgent(own);
+  const llm = ready && llmOf(own, "cascade", options);
+  return [
+    { id: "realtime", name: "One model", what: ready && !own.keys.gemini ? "Gemini Live. Add a Gemini key." : "Gemini Live, speech to speech." },
+    { id: "cascade", name: "Three models", what: `Deepgram, ${label(options, llm || null) ?? "your LLM"} and Cartesia.` },
+  ];
+}
 
 const regions = new Intl.DisplayNames(["en"], { type: "region" });
 
@@ -39,7 +46,7 @@ function Notice({ children }: { children: ReactNode }) {
   );
 }
 
-function Browser({ engine, busy, disabled, error, onStart }: { engine: Engine; busy: boolean; disabled: boolean; error?: string; onStart: (e: Engine) => void }) {
+function Browser({ choices, engine, busy, disabled, error, onStart }: { choices: ReturnType<typeof engines>; engine: Engine; busy: boolean; disabled: boolean; error?: string; onStart: (e: Engine) => void }) {
   const [choice, setChoice] = useState<Engine | null>(null);
   const selected = choice ?? engine;
   return (
@@ -55,7 +62,7 @@ function Browser({ engine, busy, disabled, error, onStart }: { engine: Engine; b
         <fieldset disabled={disabled}>
           <legend className="text-[0.9375rem] font-medium">Voice engine</legend>
           <div className="mt-2.5 grid max-w-[34rem] gap-2.5 sm:grid-cols-2">
-            {ENGINES.map((e) => (
+            {choices.map((e) => (
               <label
                 key={e.id}
                 className="rounded-lg border border-white/45 px-4 py-3 transition-colors has-checked:border-white has-checked:bg-white has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-3"
@@ -169,8 +176,11 @@ type Props = {
 export function Start({ options, starting, error, number, onNumber, onBrowser, onPhone }: Props) {
   const own = loadOwn();
   const ready = hasAgent(own);
-  // Gemini Live needs a Gemini key: with another one, start on three models.
-  const realtime = options?.engine !== "cascade" && (!ready || own.model.provider === "gemini");
+  const realtime = ready ? own.engine === "realtime" : options?.engine !== "cascade";
+  const added = [...(options?.providers ?? []).map((p) => [p.id, p.label]), ...SPEECH.map((id) => [id, id[0]!.toUpperCase() + id.slice(1)])]
+    .filter(([id]) => own.keys[id!])
+    .map(([, name]) => name)
+    .join(", ");
   const errorFor = (channel: Channel) => (error?.channel === channel ? error.text : undefined);
   return (
     <div className="flex min-h-svh flex-col">
@@ -179,17 +189,26 @@ export function Start({ options, starting, error, number, onNumber, onBrowser, o
         <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-3 lg:flex-nowrap pt-4 pb-7 lg:pt-6 lg:pb-9 low:pt-2 low:pb-5">
           <h1 className="display text-[clamp(2.75rem,min(5vw,9svh),5.25rem)]">Call your own voice agent</h1>
           <p className="max-w-[27rem] text-[1.0625rem] lg:shrink-0 leading-relaxed text-muted">
-            {ready ? "Runs on your prompt and your LLM key." : "Your prompt, your LLM key, your phone line."}
+            {ready ? `Your agent is ready. Keys added: ${added}.` : "Your prompt, your LLM key, your phone line."}
             <span className="block">
-              No key?{" "}
-              <a href="https://huzaifah-dev.vercel.app/voice" className="text-link text-ink">
-                Talk to Huzaifah's agent
-              </a>
+              {ready ? (
+                <Link href="/setup" className="text-link text-ink">
+                  Change the setup
+                </Link>
+              ) : (
+                <>
+                  No key?{" "}
+                  <a href="https://huzaifah-dev.vercel.app/voice" className="text-link text-ink">
+                    Talk to Huzaifah's agent
+                  </a>
+                </>
+              )}
             </span>
           </p>
         </div>
         <div className="grid flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(5rem,1fr)_auto] low:grid-rows-[auto_minmax(2.5rem,1fr)_auto]">
           <Browser
+            choices={engines(options, own)}
             engine={realtime ? "realtime" : "cascade"}
             busy={starting === "web"}
             disabled={starting !== null || !options}

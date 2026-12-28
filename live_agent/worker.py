@@ -125,7 +125,7 @@ async def converse(ctx: JobContext, cfg: Settings, job: Job) -> None:
     # the reply starts, which a speech-to-speech model with its own turn detection doesn't offer.
     engine = "cascade" if on_phone else job.engine
     session: AgentSession[Visit] = AgentSession(
-        userdata=visit, **session_options(cfg, ctx.proc.userdata["vad"], engine, job.model)
+        userdata=visit, **session_options(cfg, ctx.proc.userdata["vad"], engine, job.model, job.speech)
     )
     usage = metrics.UsageCollector()
 
