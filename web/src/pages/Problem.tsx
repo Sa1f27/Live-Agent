@@ -7,7 +7,7 @@ function Problem({ title, text, children }: { title: string; text: string; child
     <div className="flex min-h-svh flex-col">
       <Header />
       <main className="gutter flex-1 pt-8 pb-16 wide:pt-16">
-        <h1 className="display max-w-[14ch] text-[clamp(2.75rem,6.4vw,6.5rem)]">{title}</h1>
+        <h1 className="title max-w-[14ch]">{title}</h1>
         <p className="mt-6 mb-8 text-[1.125rem] leading-relaxed text-muted">{text}</p>
         {children}
       </main>

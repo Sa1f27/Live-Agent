@@ -26,9 +26,6 @@ export function Header({ onNavigate }: { onNavigate?: () => void }) {
             {label}
           </Link>
         ))}
-        <a href="https://github.com/Sa1f27/Live-Agent" target="_blank" rel="noreferrer" className="hidden h-11 items-center text-muted hover:text-ink sm:flex sm:px-3">
-          Code
-        </a>
       </nav>
     </header>
   );

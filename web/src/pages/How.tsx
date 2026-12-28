@@ -58,18 +58,19 @@ const h2 = "display max-w-[16ch] text-[clamp(2rem,4vw,4rem)]";
 export function How() {
   return (
     <div className="min-h-svh">
-      <Header />
       <main>
-        <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-5 pt-6 pb-12 wide:pt-12 wide:pb-16">
-          <h1 className="display max-w-[14ch] text-[clamp(2.75rem,6.4vw,6.5rem)]">How a call reaches the agent</h1>
-          <p className="max-w-[32rem] text-[1.125rem] leading-relaxed text-muted">
-            Browser and phone calls end in the same LiveKit room.
-          </p>
+        <div data-first className="first-screen">
+          <Header />
+          <div className="gutter pt-6 pb-10 low:pt-3 low:pb-6">
+            <h1 className="title max-wide:max-w-[14ch]">How a call reaches the agent</h1>
+            <p className="mt-5 text-[1.125rem] leading-relaxed text-muted low:mt-3">
+              Browser and phone calls end in the same LiveKit room.
+            </p>
         </div>
 
-        <section aria-label="The two paths">
+        <section aria-label="The two paths" className="grid flex-1">
           {PATHS.map((p) => (
-            <div key={p.name} className={`gutter grid gap-x-10 gap-y-6 py-10 wide:grid-cols-[14rem_1fr] wide:py-12 ${p.tone}`}>
+            <div key={p.name} className={`gutter grid gap-x-10 gap-y-6 content-center py-10 wide:grid-cols-[14rem_1fr] low:py-6 ${p.tone}`}>
               <h2 className="text-[1.75rem] font-semibold tracking-tight">{p.name}</h2>
               <ol className="grid gap-x-10 gap-y-7 md:grid-cols-3">
                 {p.steps.map(([title, text]) => (
@@ -82,6 +83,7 @@ export function How() {
             </div>
           ))}
         </section>
+        </div>
 
         <section className="gutter py-20 wide:py-28">
           <h2 className={h2}>One reply takes {(TOTAL / 1000).toFixed(1)} seconds</h2>
@@ -143,9 +145,6 @@ export function How() {
             <Link href="/" className="action bg-pink text-white">
               Call the agent
             </Link>
-            <a href="https://github.com/Sa1f27/Live-Agent" target="_blank" rel="noreferrer" className="text-link py-2">
-              Read the code
-            </a>
           </div>
         </section>
       </main>

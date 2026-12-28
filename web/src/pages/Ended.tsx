@@ -88,7 +88,7 @@ export function Ended({ channel, outcome, onAgain, onClose }: { channel: Channel
       <Header onNavigate={onClose} />
       <main className="gutter grid flex-1 content-start gap-x-20 gap-y-14 pt-8 pb-16 wide:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] wide:pt-16">
         <div>
-          <h1 className="display max-w-[12ch] text-[clamp(2.75rem,6.4vw,6.5rem)]">{title}</h1>
+          <h1 className="title max-w-[12ch]">{title}</h1>
           <p className="mt-6 max-w-[30rem] text-[1.125rem] leading-relaxed text-muted">{text}</p>
           <div className="mt-8 flex flex-wrap items-center gap-x-7 gap-y-4">
             <button onClick={onAgain} className="action bg-ink text-white">

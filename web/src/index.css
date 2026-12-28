@@ -26,6 +26,8 @@
 @custom-variant short (@media (max-height: 30rem));
 /* Two columns for reading: not on a screen standing upright, however many pixels it has. */
 @custom-variant wide (@media (min-width: 64rem) and (min-aspect-ratio: 1/1));
+/* The same, in a window that isn't tall: a small laptop, or a browser with many bars. */
+@custom-variant low (@media (min-width: 64rem) and (min-aspect-ratio: 1/1) and (max-height: 43rem));
 /* Room for the project beside the call: wide screens, and phones on their side. A tall screen stacks them. */
 @custom-variant side {
   @media ((min-width: 64rem) and (min-aspect-ratio: 1/1)) or ((min-width: 40rem) and (max-height: 30rem)) {
@@ -70,6 +72,19 @@
   font-weight: 650;
   line-height: 0.95;
   letter-spacing: -0.045em;
+}
+/* Headings follow the height of the window as well as its width, so the first screen always shows its buttons. */
+@utility title {
+  @apply display;
+  font-size: clamp(2.75rem, min(6.4vw, 11svh), 6.5rem);
+}
+@utility heading {
+  @apply display;
+  font-size: clamp(2.25rem, min(4.6vw, 8.5svh), 4.75rem);
+}
+/* The first screen of a page: exactly as tall as the window where there is room for two columns. */
+@utility first-screen {
+  @apply flex flex-col wide:min-h-svh;
 }
 @utility gutter {
   padding-inline: clamp(1.25rem, 4vw, 3.5rem);

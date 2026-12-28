@@ -19,7 +19,7 @@ function Voice() {
     return 0.08 + phrase * (0.55 + 0.45 * Math.abs(Math.sin(i * 1.9)));
   });
   return (
-    <div aria-hidden className="pointer-events-none flex h-24 items-center justify-between overflow-hidden max-lg:bg-linear-to-b max-lg:from-pink max-lg:from-50% max-lg:to-stage max-lg:to-50% lg:z-10 lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:h-full lg:max-h-56 lg:self-center lg:py-4">
+    <div aria-hidden className="pointer-events-none flex h-24 items-center justify-between overflow-hidden max-lg:bg-linear-to-b max-lg:from-pink max-lg:from-50% max-lg:to-stage max-lg:to-50% lg:z-10 lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:h-full lg:max-h-56 lg:self-center lg:py-4 low:py-2">
       {bars.map((h, i) => (
         <span
           key={i}
@@ -43,9 +43,9 @@ function Browser({ engine, busy, disabled, error, onStart }: { engine: Engine; b
   const [choice, setChoice] = useState<Engine | null>(null);
   const selected = choice ?? engine;
   return (
-    <section aria-labelledby="browser" className="gutter grid gap-9 bg-pink pt-8 pb-4 text-white lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:grid-rows-subgrid lg:gap-0 lg:py-10">
+    <section aria-labelledby="browser" className="gutter grid gap-9 bg-pink pt-8 pb-4 text-white lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:grid-rows-subgrid lg:gap-0 lg:py-10 low:py-6">
       <div>
-        <h2 id="browser" className="display text-[clamp(2.25rem,4.2vw,4.25rem)]">
+        <h2 id="browser" className="display text-[clamp(2.25rem,min(4.2vw,8svh),4.25rem)]">
           In your browser
         </h2>
         <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed">Talk through your microphone.</p>
@@ -101,9 +101,9 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
   };
 
   return (
-    <section aria-labelledby="phone" className="gutter grid gap-9 bg-stage pt-4 pb-10 text-pale lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:grid-rows-subgrid lg:gap-0 lg:py-10">
+    <section aria-labelledby="phone" className="gutter grid gap-9 bg-stage pt-4 pb-10 text-pale lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:grid-rows-subgrid lg:gap-0 lg:py-10 low:py-6">
       <div>
-        <h2 id="phone" className="display text-[clamp(2.25rem,4.2vw,4.25rem)]">
+        <h2 id="phone" className="display text-[clamp(2.25rem,min(4.2vw,8svh),4.25rem)]">
           On your phone
         </h2>
         <p className="mt-4 max-w-[26rem] text-[1.0625rem] leading-relaxed text-dim">
@@ -176,8 +176,8 @@ export function Start({ options, starting, error, number, onNumber, onBrowser, o
     <div className="flex min-h-svh flex-col">
       <Header />
       <main className="flex flex-1 flex-col">
-        <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-3 lg:flex-nowrap pt-4 pb-7 lg:pt-6 lg:pb-9">
-          <h1 className="display text-[clamp(2.75rem,5vw,5.25rem)]">Call your own voice agent</h1>
+        <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-3 lg:flex-nowrap pt-4 pb-7 lg:pt-6 lg:pb-9 low:pt-2 low:pb-5">
+          <h1 className="display text-[clamp(2.75rem,min(5vw,9svh),5.25rem)]">Call your own voice agent</h1>
           <p className="max-w-[27rem] text-[1.0625rem] lg:shrink-0 leading-relaxed text-muted">
             {ready ? "Runs on your prompt and your LLM key." : "Your prompt, your LLM key, your phone line."}
             <span className="block">
@@ -188,7 +188,7 @@ export function Start({ options, starting, error, number, onNumber, onBrowser, o
             </span>
           </p>
         </div>
-        <div className="grid flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(6rem,1fr)_auto]">
+        <div className="grid flex-1 lg:grid-cols-2 lg:grid-rows-[auto_minmax(5rem,1fr)_auto] low:grid-rows-[auto_minmax(2.5rem,1fr)_auto]">
           <Browser
             engine={realtime ? "realtime" : "cascade"}
             busy={starting === "web"}

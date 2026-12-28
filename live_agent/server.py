@@ -136,7 +136,7 @@ async def new_session(request: Request, body: SessionRequest | None = None) -> d
         raise HTTPException(429, "That's a lot of conversations for one hour. Try again later.")
     await allowed(request, body.setup, body.engine or cfg.engine)
     if not await store().hit("session:all", cfg.sessions_per_day, DAY):
-        raise HTTPException(429, "Today's conversations are used up. Try again tomorrow, or run your own copy.")
+        raise HTTPException(429, "Today's conversations are used up. Try again tomorrow.")
     room = f"visit-{uuid.uuid4().hex[:10]}"
     job = Job(engine=body.engine, room=room)
     if body.setup:

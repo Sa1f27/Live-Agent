@@ -1,19 +1,12 @@
 import { Mic, Phone } from "lucide-react";
 import type { ReactNode } from "react";
+import { Crm } from "../components/Crm";
 import { Header } from "../components/Header";
 import { Link } from "../router";
 
 const ME = "https://huzaifah-dev.vercel.app";
 
-const h2 = "display text-balance text-[clamp(2.25rem,4.6vw,4.75rem)]";
-
-// What an agent leaves behind after its calls. Made up, and labelled so on the page.
-const LEADS = [
-  ["Anna Keller", "Wants an offer", "Call back Thursday, 15:00"],
-  ["Jonas Weber", "Voicemail", "Try again tomorrow"],
-  ["Mira Hoffmann", "Booked", "Monday, 10:30"],
-  ["Paul Richter", "Not interested", "Don't call again"],
-] as const;
+const h2 = "heading text-balance";
 
 function Part({ title, text, tools, link, children, flip, tone = "" }: { title: string; text: string; tools: string; link?: ReactNode; children: ReactNode; flip?: boolean; tone?: string }) {
   return (
@@ -41,54 +34,34 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => (
 export function Build() {
   return (
     <div className="min-h-svh">
-      <Header />
       <main>
-        <div className="gutter flex flex-wrap items-end justify-between gap-x-12 gap-y-5 pt-6 pb-12 wide:pt-12 wide:pb-14">
-          <h1 className="display max-w-[13ch] text-balance text-[clamp(2.75rem,6.4vw,6.5rem)]">What I can build for you</h1>
-          <p className="max-w-[26rem] text-[1.125rem] leading-relaxed text-muted">I'm Huzaifah, an AI engineer. Voice agents are my specialty.</p>
+        <div data-first className="first-screen">
+          <Header />
+          <div className="gutter pt-6 pb-10 low:pt-3 low:pb-6">
+            <h1 className="title max-wide:max-w-[13ch] text-balance">What I can build for you</h1>
+            <p className="mt-5 text-[1.125rem] leading-relaxed text-muted low:mt-3">I'm Huzaifah, an AI engineer. Voice agents are my specialty.</p>
         </div>
 
-        <div className="grid lg:grid-cols-2">
-          <section className="gutter flex flex-col items-start bg-pink py-12 text-white wide:py-16">
+        <div className="grid flex-1 lg:grid-cols-2">
+          <section className="gutter flex flex-col items-start justify-center bg-pink py-12 text-white low:py-7">
             <h2 className={h2}>Voice agents for your website</h2>
-            <p className="mt-6 mb-10 max-w-[28rem] text-[1.125rem] leading-relaxed">Visitors ask out loud and get an answer from your own information.</p>
-            <a href={`${ME}/voice`} className="action mt-auto bg-ink text-white">
+            <p className="mt-6 mb-10 max-w-[28rem] low:mt-4 low:mb-6 text-[1.125rem] leading-relaxed">Visitors ask out loud and get an answer from your own information.</p>
+            <a href={`${ME}/voice`} className="action bg-ink text-white">
               <Mic className="size-5" /> Talk to mine
             </a>
           </section>
-          <section className="gutter flex flex-col items-start bg-stage py-12 text-pale wide:py-16">
+          <section className="gutter flex flex-col items-start justify-center bg-stage py-12 text-pale low:py-7">
             <h2 className={h2}>AI that makes phone calls</h2>
-            <p className="mt-6 mb-10 max-w-[28rem] text-[1.125rem] leading-relaxed text-dim">It follows your script, books callbacks and knows a person from a voicemail.</p>
-            <Link href="/" className="action mt-auto bg-pale text-ink">
+            <p className="mt-6 mb-10 max-w-[28rem] low:mt-4 low:mb-6 text-[1.125rem] leading-relaxed text-dim">It follows your script, books callbacks and knows a person from a voicemail.</p>
+            <Link href="/" className="action bg-pale text-ink">
               <Phone className="size-5" /> Try a call
             </Link>
           </section>
         </div>
+        </div>
 
         <Part title="CRM and backend" text="Leads, call results and next steps in one place, saved by the agent after each call." tools="Python, FastAPI, PostgreSQL, Redis, Next.js, AWS">
-          <figure>
-            <table className="w-full overflow-hidden rounded-lg bg-surface text-left text-[0.9375rem] sm:text-[1.0625rem]">
-              <thead className="text-muted">
-                <tr>
-                  {["Lead", "Result", "Next step"].map((name) => (
-                    <th key={name} scope="col" className="px-3.5 pt-5 pb-3 font-medium sm:px-6">
-                      {name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {LEADS.map(([name, result, next]) => (
-                  <tr key={name} className="border-t border-line align-top">
-                    <td className="px-3.5 py-4 font-semibold sm:px-6">{name}</td>
-                    <td className="px-3.5 py-4 sm:px-6">{result}</td>
-                    <td className="px-3.5 py-4 sm:px-6">{next}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            <figcaption className="mt-3 text-[0.875rem] text-muted">Example with invented names.</figcaption>
-          </figure>
+          <Crm />
         </Part>
 
         <Part
