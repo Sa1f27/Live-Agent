@@ -196,7 +196,9 @@ def test_a_visitor_can_bring_the_speech_keys_too(site):
     assert client.post("/api/check", json=wrong).status_code == 422
 
 
-def test_own_speech_keys_replace_the_sites_credit():
+def test_own_speech_keys_replace_the_sites_credit(monkeypatch):
+    monkeypatch.setenv("LIVEKIT_API_KEY", "key")  # LiveKit Inference wants a key pair, and CI has none
+    monkeypatch.setenv("LIVEKIT_API_SECRET", "secret")
     cfg = Settings(_env_file=None, livekit_api_key="key", livekit_api_secret=SecretStr("secret"))
     speech = Speech(deepgram="dg-mine-123", cartesia="sk-car-123")
     own = session_options(cfg, None, "cascade", speech=speech)
