@@ -14,6 +14,12 @@ const loadCall = () => import("./call/CallScreen");
 const Call = lazy(loadCall);
 
 type Request = { channel: "web"; engine: Engine } | { channel: "phone"; number: string };
+// Apps such as LinkedIn open links in a browser of their own, which may not let a page use the microphone.
+const IN_APP = /LinkedInApp|FBAN|FBAV|Instagram|; wv\)/i.test(navigator.userAgent);
+const BLOCKED = IN_APP
+  ? "This app's browser blocks the microphone. Open the page in Safari or Chrome."
+  : "The microphone is blocked. Allow it next to the address bar and start again.";
+
 type Phase =
   | { kind: "idle" }
   | { kind: "starting"; channel: Channel }
@@ -51,7 +57,7 @@ export function App() {
     try {
       if (request.channel === "web") {
         // Ask for the microphone first, so a refusal is explained before any room is created.
-        if (!navigator.mediaDevices) throw new Error("This browser only allows the microphone on a secure (https) page.");
+        if (!navigator.mediaDevices) throw new Error(BLOCKED);
         const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
         stream.getTracks().forEach((t) => t.stop());
       }
@@ -61,10 +67,12 @@ export function App() {
       const name = e instanceof DOMException ? e.name : "";
       const text =
         name === "NotAllowedError" || name === "SecurityError"
-          ? "The microphone is blocked. Allow it next to the address bar and start again."
+          ? BLOCKED
           : name === "NotFoundError"
             ? "No microphone found. Connect one, or take the call on your phone."
-            : (e as Error).message;
+            : name === "NotReadableError"
+              ? "Another app is using the microphone. Close it and start again."
+              : (e as Error).message;
       setError({ channel: request.channel, text });
       setPhase({ kind: "idle" });
     }

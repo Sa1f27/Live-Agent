@@ -47,6 +47,7 @@ class Status(StrEnum):
     UNREACHABLE = "unreachable"
     FAILED = "failed"
     NO_MODEL = "no-model"  # the LLM stopped answering, on the phone or in the browser
+    NO_SPEECH = "no-speech"  # speech-to-text or text-to-speech stopped, for example without credit
 
 
 class Refused(Exception):

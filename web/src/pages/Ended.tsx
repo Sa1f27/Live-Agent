@@ -27,6 +27,7 @@ function verdict(status: string, channel: Channel): [title: string, text: string
     if (known[status]) return known[status];
   }
   if (status === "no-model") return ["Your LLM stopped answering", "The provider is busy, or the key has no credit left."];
+  if (status === "no-speech") return ["Speech isn't available right now", channel === "phone" ? "The demo's speech credit may be used up. Talk to the agent in the browser on One model." : "The demo's speech credit may be used up. One model still works."];
   if (status === "no-agent") return ["The agent didn't join", "Try again in a moment."];
   return hasAgent(loadOwn())
     ? ["Call ended", "The transcript is only on this page."]
@@ -48,6 +49,7 @@ const STEPS: Record<string, string> = {
   unreachable: "Not reachable",
   failed: "Not connected",
   "no-model": "The LLM stopped answering",
+  "no-speech": "Speech stopped working",
 };
 
 /** What happened on the line, in seconds since dialing. */

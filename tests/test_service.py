@@ -10,7 +10,7 @@ from aiohttp import web
 from aiohttp.test_utils import TestServer
 from fastapi.testclient import TestClient
 from livekit import rtc
-from livekit.agents import metrics
+from livekit.agents import llm, metrics, stt, tts
 from pydantic import SecretStr
 
 from live_agent import job as jobs
@@ -18,9 +18,10 @@ from live_agent import providers, server
 from live_agent.config import Settings, settings
 from live_agent.job import Job, Line, pack, unpack
 from live_agent.persona import host_persona, read
+from live_agent.phone import Status
 from live_agent.providers import PROVIDERS, Model, Rejected
 from live_agent.store import MemoryStore
-from live_agent.worker import latency_event, visitor_waits
+from live_agent.worker import broken, latency_event, visitor_waits
 
 KEY = SecretStr("a-test-key")
 NUMBER = "+4915123456789"
@@ -205,6 +206,26 @@ def test_only_so_many_calls_at_once(site):
     FakeLiveKit.rooms = ["call-a", "call-b", "visit-c"]
     res = client.post("/api/call", json={"number": NUMBER, "consent": True})
     assert res.status_code == 429 and "busy" in res.json()["detail"]
+
+
+def test_a_visitor_too_many_hears_it_at_once(site):
+    client = site()
+    FakeLiveKit.rooms = ["visit-a", "visit-b", "visit-c", "visit-d", "call-e", "warm-f"]
+    session = client.post("/api/session", json={"engine": "cascade"})
+    assert session.status_code == 429 and "busy" in session.json()["detail"]
+    FakeLiveKit.rooms = FakeLiveKit.rooms[1:]
+    assert client.post("/api/session", json={"engine": "cascade"}).status_code == 200
+
+
+def test_the_page_learns_which_part_has_stopped():
+    def error(kind, *, recoverable=False):
+        return kind(timestamp=0, label="x", error=Exception(), recoverable=recoverable)
+
+    assert broken(error(stt.STTError)) == Status.NO_SPEECH
+    assert broken(error(tts.TTSError)) == Status.NO_SPEECH
+    assert broken(error(llm.LLMError)) == Status.NO_MODEL
+    assert broken(error(llm.RealtimeModelError)) == Status.NO_MODEL
+    assert broken(error(stt.STTError, recoverable=True)) is None
 
 
 def test_no_call_without_working_limits(site, monkeypatch):

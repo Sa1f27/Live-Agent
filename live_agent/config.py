@@ -50,6 +50,7 @@ class Settings(BaseSettings):
     # reading that IP. 0 ignores X-Forwarded-For, which a visitor could otherwise forge to get past the limits.
     sessions_per_hour: int = 6
     sessions_per_day: int = 100  # all visitors together: agent minutes and speech models run on this account
+    sessions_at_once: int = 5  # browser and phone together: what LiveKit's free plan runs at a time
     trusted_proxies: int = 0
 
     # A random secret, the same for the web service and the worker. Seals phone numbers and visitors' own details on

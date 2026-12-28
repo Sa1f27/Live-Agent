@@ -26,6 +26,8 @@ from livekit.agents import (
     llm,
     metrics,
     room_io,
+    stt,
+    tts,
 )
 from livekit.plugins import silero
 
@@ -68,6 +70,15 @@ def latency_event(m: metrics.AgentMetrics) -> dict[str, float | str] | None:
     if isinstance(m, metrics.RealtimeModelMetrics) and m.ttft > 0:
         return {"kind": "model_first_audio", "ms": round(m.ttft * 1000)}
     return None
+
+
+def broken(error: object) -> Status | None:
+    """Which part has stopped for good, so the page can say it. None while the framework is still retrying."""
+    if getattr(error, "recoverable", True):
+        return None
+    if isinstance(error, (llm.LLMError, llm.RealtimeModelError)):
+        return Status.NO_MODEL
+    return Status.NO_SPEECH if isinstance(error, (stt.STTError, tts.TTSError)) else None
 
 
 async def visitor_waits(room: rtc.Room, seconds: float = 6.0) -> bool:
@@ -146,18 +157,20 @@ async def converse(ctx: JobContext, cfg: Settings, job: Job) -> None:
 
     gave_up = asyncio.Event()
 
-    async def _give_up() -> None:
-        """The LLM is out of quota or down. The voice still works, so say it instead of leaving a silent line."""
-        gave_up.set()
-        await report(ctx, Status.NO_MODEL)
-        with contextlib.suppress(Exception):
-            await session.say("Sorry, the language model isn't answering, so I have to end this call.")
-        await hang_up(ctx, Status.NO_MODEL)
+    async def _give_up(status: Status, *, can_speak: bool) -> None:
+        """A model is out of quota or down. If the voice still works, say it instead of leaving a silent line."""
+        await report(ctx, status)
+        if can_speak:
+            with contextlib.suppress(Exception):
+                await session.say("Sorry, the language model isn't answering, so I have to end this call.")
+        await hang_up(ctx, status)
 
     @session.on("error")
     def _on_error(ev: ErrorEvent) -> None:
-        if isinstance(ev.error, llm.LLMError) and not ev.error.recoverable and not gave_up.is_set():
-            background(_give_up())
+        status = broken(ev.error)
+        if status and not gave_up.is_set():
+            gave_up.set()
+            background(_give_up(status, can_speak=isinstance(ev.error, llm.LLMError)))
 
     async def _after() -> None:
         turns = [

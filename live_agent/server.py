@@ -85,6 +85,22 @@ def room_token(room: str, *, speak: bool, job: Job | None = None) -> str:
     return token.to_jwt()
 
 
+async def ongoing(lk: api.LiveKitAPI) -> list[str]:
+    """The conversations going on now. One too many would wait for an agent that can't come, so it is refused."""
+    names = [r.name for r in (await lk.room.list_rooms(api.ListRoomsRequest())).rooms]
+    names = [n for n in names if n.startswith(("visit-", "call-"))]
+    if len(names) >= settings().sessions_at_once:
+        raise Refused(429, "All lines are busy right now. Try again in a few minutes.")
+    return names
+
+
+def livekit() -> api.LiveKitAPI:
+    cfg = settings()
+    return api.LiveKitAPI(
+        cfg.livekit_url.replace("ws", "http", 1), cfg.livekit_api_key, cfg.livekit_api_secret.get_secret_value()
+    )
+
+
 async def allowed(request: Request, setup: Setup | None, engine: str | None = None) -> None:
     """Without open access a visitor needs a prompt and an LLM key that works. Checks are limited, so nobody can use
     this site to try out a list of stolen keys."""
@@ -135,6 +151,13 @@ async def new_session(request: Request, body: SessionRequest | None = None) -> d
     if not await store().hit(f"session:{client_ip(request)}", cfg.sessions_per_hour, HOUR):
         raise HTTPException(429, "That's a lot of conversations for one hour. Try again later.")
     await allowed(request, body.setup, body.engine or cfg.engine)
+    try:
+        async with livekit() as lk:
+            await ongoing(lk)
+    except Refused as refused:
+        raise HTTPException(refused.status, str(refused)) from None
+    except Exception:
+        log.warning("couldn't count the conversations", exc_info=True)  # then let this one try
     if not await store().hit("session:all", cfg.sessions_per_day, DAY):
         raise HTTPException(429, "Today's conversations are used up. Try again tomorrow.")
     room = f"visit-{uuid.uuid4().hex[:10]}"
@@ -151,11 +174,8 @@ async def new_call(request: Request, body: CallRequest) -> dict[str, str]:
     if cfg.seal_key is None or (body.line is None and not (cfg.open_access and cfg.shared_line)):
         raise HTTPException(422, "Add your phone line first.")
     try:
-        async with api.LiveKitAPI(
-            cfg.livekit_url.replace("ws", "http", 1), cfg.livekit_api_key, cfg.livekit_api_secret.get_secret_value()
-        ) as lk:
-            rooms = (await lk.room.list_rooms(api.ListRoomsRequest())).rooms
-            if sum(r.name.startswith("call-") for r in rooms) >= cfg.calls_at_once:
+        async with livekit() as lk:
+            if sum(name.startswith("call-") for name in await ongoing(lk)) >= cfg.calls_at_once:
                 raise Refused(429, "The line is busy with another call. Try again in a few minutes.")
             line = check_line(body.line) if body.line else None
             await allowed(request, body.setup)

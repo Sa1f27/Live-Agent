@@ -129,7 +129,7 @@ export function Setup({ options }: { options: Options | null }) {
                 </div>
               </Panel>
 
-              <Panel id="model-title" title="AI model" hint="Runs on your own key." tone="bg-sunk">
+              <Panel id="model-title" title="AI model" hint="One LLM key. Speech is included." tone="bg-sunk">
                 <div className={PAIR}>
                   <div>
                     <label htmlFor="provider" className="mb-1.5 block text-[0.9375rem] font-medium">
