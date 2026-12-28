@@ -7,9 +7,9 @@ bring an LLM key, and a phone line if it should call you. Every reply is timed.
 
 ![The start page: call the agent in the browser or on your phone](docs/images/start.png)
 
-| Your setup | During a call | After a phone call |
+| Your setup | During a call | After a call |
 | --- | --- | --- |
-| ![The setup page: prompt, LLM key and phone line](docs/images/setup.png) | ![Both voices drawn live, with the time of the last reply](docs/images/call.png) | ![The result of a call: a voicemail answered, with each step in seconds](docs/images/result.png) |
+| ![The setup page: prompt, LLM key and phone line](docs/images/setup.png) | ![Both voices drawn live, with the time of the last reply](docs/images/call.png) | ![The end of a call: what was said, the call time and the typical reply time](docs/images/result.png) |
 
 ## What it does
 
@@ -88,7 +88,7 @@ account, so a call ends after five minutes and there are limits per visitor and 
 
 ### Let visitors try it without a key
 
-`TRIALS_PER_DAY=10` on the website adds a button to the setup page: ten times a day, a visitor can try a prompt in the
+The setup page has a button for it: ten times a day (`TRIALS_PER_DAY`, 0 turns it off), a visitor can try a prompt in the
 browser on Gemini Live, with your key and for at most five minutes. There is also a limit per visitor and per month (`live_agent/config.py`).
 
 ### Run your own agent on it

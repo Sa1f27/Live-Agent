@@ -174,7 +174,8 @@ def test_a_trial_needs_a_prompt_but_no_key_and_has_limits(site):
     assert [start("2.2.2.2").status_code for _ in range(2)] == [200, 200]
     everyone = start("3.3.3.3")
     assert everyone.status_code == 429 and "Today's free trials" in everyone.json()["detail"]
-    off = site(open_access=False)
+    assert site(trials_per_day="not a number").get("/api/options").json()["trial"] is True  # and not an outage
+    off = site(open_access=False, trials_per_day=0)
     assert off.get("/api/options").json()["trial"] is False
     assert off.post("/api/session", json={"trial": "You are a front desk."}).status_code == 422
 

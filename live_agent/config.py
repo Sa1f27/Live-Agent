@@ -64,7 +64,7 @@ class Settings(BaseSettings):
     # Conversations a day, all visitors together, with the visitor's prompt on this deployment's own Gemini key, so a
     # prompt can be tried without a key. In the browser only. 0 turns them off. Needs SEAL_KEY, and REDIS_URL too:
     # without Redis a serverless host forgets the counts.
-    trials_per_day: int = 0
+    trials_per_day: int = 10
     trials_per_month: int = 120  # 600 of the 1,000 free agent minutes, if every one lasts the full five
     trials_per_visitor_day: int = 3
 
@@ -83,6 +83,12 @@ class Settings(BaseSettings):
     @classmethod
     def _split(cls, value: object) -> object:
         return [c.strip().upper() for c in value.split(",") if c.strip()] if isinstance(value, str) else value
+
+    @field_validator("trials_per_day", mode="before")
+    @classmethod
+    def _not_a_number_is_ignored(cls, value: object) -> object:
+        """A typing mistake in this setting must not take the whole site down: the standard number applies."""
+        return int(str(value)) if str(value).strip().isdecimal() else 10
 
     @field_validator("sip_trunk_id", "redis_url", "seal_key", mode="before")
     @classmethod

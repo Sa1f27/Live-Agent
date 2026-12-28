@@ -12,7 +12,7 @@ function engines(options: Options | null, own: Own): { id: Engine; name: string;
   const llm = ready ? llmOf(own, "cascade", options) : null;
   const stack = options?.providers.find((p) => p.id === llm);
   return [
-    { id: "realtime", name: "One model", what: ready && !own.keys.gemini ? "Gemini Live. Add a Gemini key." : "Gemini Live, speech to speech." },
+    { id: "realtime", name: "One model", what: ready && !own.keys.gemini ? "Gemini Live. Add a Gemini key." : "Runs on Gemini Live." },
     { id: "cascade", name: "Three models", what: stack ? `${speechName(stack.hears)}, ${stack.label} and ${speechName(stack.speaks)}.` : "Needs your own LLM key." },
   ];
 }
@@ -40,7 +40,7 @@ function Voice() {
 
 function Notice({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="arrive max-w-[30rem] rounded-lg bg-white px-4 py-3 text-[0.9375rem] font-medium text-ink">
+    <p role="alert" className="arrive max-w-[30rem] rounded-lg bg-white px-3.5 py-2.5 text-[0.9375rem] font-medium text-ink">
       {children}
     </p>
   );
@@ -61,11 +61,11 @@ function Browser({ choices, engine, busy, disabled, error, onStart }: { choices:
         {error && <Notice>{error}</Notice>}
         <fieldset disabled={disabled}>
           <legend className="text-[0.9375rem] font-medium">Voice engine</legend>
-          <div className="mt-2.5 grid max-w-[34rem] gap-2.5 sm:grid-cols-2">
+          <div className="mt-2.5 grid max-w-[28rem] gap-2.5 sm:grid-cols-2">
             {choices.map((e) => (
               <label
                 key={e.id}
-                className="rounded-lg border border-white/45 px-4 py-3 transition-colors has-checked:border-white has-checked:bg-white has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-3"
+                className="rounded-lg border border-white/45 px-3.5 py-2 transition-colors has-checked:border-white has-checked:bg-white has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-offset-3"
               >
                 <input type="radio" name="engine" className="sr-only" checked={selected === e.id} onChange={() => setChoice(e.id)} />
                 <span className="font-semibold">{e.name}</span>
@@ -74,7 +74,7 @@ function Browser({ choices, engine, busy, disabled, error, onStart }: { choices:
             ))}
           </div>
         </fieldset>
-        <button onClick={() => onStart(selected)} disabled={disabled} className="action w-full max-w-[34rem] bg-ink text-white sm:w-fit sm:min-w-56">
+        <button onClick={() => onStart(selected)} disabled={disabled} className="action w-full max-w-[28rem] bg-ink text-white sm:w-fit sm:min-w-44">
           <Mic className="size-5" /> {busy ? "Connecting" : "Start talking"}
         </button>
       </div>
@@ -118,7 +118,7 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
         </p>
       </div>
       {/* Without a setup the button leads to it first, so the form must not insist on a number yet. */}
-      <form onSubmit={submit} noValidate={needsSetup} className="grid max-w-[34rem] content-end gap-4 lg:row-start-3">
+      <form onSubmit={submit} noValidate={needsSetup} className="grid max-w-[28rem] content-end gap-4 lg:row-start-3">
         {error && <Notice>{error}</Notice>}
         <div>
           <label htmlFor="number" className="text-[0.9375rem] font-medium">
@@ -134,7 +134,7 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
             onChange={(e) => onNumber(e.target.value)}
             placeholder="+49 151 23456789"
             aria-describedby="number-hint"
-            className="mt-2.5 h-14 w-full rounded-lg border border-dim/60 bg-transparent px-4 text-[1.375rem] tracking-tight tabular-nums outline-none placeholder:text-dim/60 focus:border-pale"
+            className="mt-2.5 h-12 w-full rounded-lg border border-dim/60 bg-transparent px-3.5 text-[1.125rem] tracking-tight tabular-nums outline-none placeholder:text-dim/60 focus:border-pale"
           />
           <p id="number-hint" className="mt-2 text-[0.875rem] leading-relaxed text-dim">
             {hasLine(own) ? (
@@ -155,7 +155,7 @@ function PhoneCall({ options, busy, disabled, error, number, onNumber, onCall }:
           <input type="checkbox" required checked={consent} disabled={disabled} onChange={(e) => setConsent(e.target.checked)} className="tick mt-px" />
           The owner of this number agrees to a call from an AI agent.
         </label>
-        <button disabled={disabled} className="action w-full bg-pale text-ink sm:w-fit sm:min-w-56">
+        <button disabled={disabled} className="action w-full bg-pale text-ink sm:w-fit sm:min-w-44">
           <Phone className="size-5" /> {busy ? "Placing the call" : "Call me"}
         </button>
       </form>
